@@ -54,7 +54,7 @@ async function Confirmation({ searchParams }: { searchParams: PageProps<"/purcha
       <>
         <h1 className="mt-8 font-display text-[2.4rem] leading-tight font-light text-ivory">We couldn&rsquo;t find that order</h1>
         <p className="mt-5 text-[1.08rem] leading-[1.7] text-wall-text/80">
-          If you&rsquo;ve just paid, your receipt email is the confirmation. If something looks wrong, message me on TikTok at @real.hh.
+          If you&rsquo;ve just paid, your receipt email is the confirmation. If something looks wrong, message me on TikTok at @hh_draws.
         </p>
       </>
     );

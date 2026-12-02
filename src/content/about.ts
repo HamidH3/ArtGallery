@@ -13,5 +13,5 @@ From there I chose art for GCSE and came away with a 9, then carried it on to AS
 
 That said, art has always been a hobby and a passion rather than something I'd do professionally. There are millions of artists out there far more talented than me for that.
 
-I'm still open to commissions, though. If there's something you'd like painted, message me on TikTok at @real.hh.
+I'm still open to commissions, though. If there's something you'd like painted, message me on TikTok at @hh_draws.
 `;

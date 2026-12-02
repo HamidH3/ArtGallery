@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getCopyrightYear, getSiteSettings } from "@/lib/data";
 
 /** TikTok handle for commission enquiries (without the @). */
-const TIKTOK_HANDLE = "real.hh";
+const TIKTOK_HANDLE = "hh_draws";
 
 /** The small print at the foot of every public page. */
 export async function Colophon() {
