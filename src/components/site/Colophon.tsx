@@ -1,8 +1,6 @@
 import Link from "next/link";
+import { TIKTOK_HANDLE } from "@/content/about";
 import { getCopyrightYear, getSiteSettings } from "@/lib/data";
-
-/** TikTok handle for commission enquiries (without the @). */
-const TIKTOK_HANDLE = "hh_draws";
 
 /** The small print at the foot of every public page. */
 export async function Colophon() {
