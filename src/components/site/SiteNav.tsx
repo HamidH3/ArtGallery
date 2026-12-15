@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -48,12 +49,12 @@ export function SiteNav({ name }: { name: string }) {
         </div>
         <Link
           href="/"
-          className="wordmark px-3 font-display text-[1.28rem] font-medium tracking-[0.06em] whitespace-nowrap sm:text-[1.45rem]"
+          className="wordmark px-3"
           data-visible={showWordmark || undefined}
           aria-label={`${name}, home`}
           tabIndex={showWordmark ? undefined : -1}
         >
-          {name}
+          <Image src="/logo.png" alt="" width={880} height={1172} priority className="h-12 w-auto sm:h-14" />
         </Link>
         <Link href="/about" className="nav-link justify-self-end" aria-current={pathname === "/about" ? "page" : undefined}>
           About
