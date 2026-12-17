@@ -828,7 +828,7 @@
     position: fixed;
     top: 1rem;
     right: calc(1rem + var(--scrollbar-gap, 0px));
-    z-index: 2;
+    z-index: 20;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -846,9 +846,14 @@
     color: var(--color-ivory);
     border-color: rgb(205 178 124 / 0.7);
   }
+  /* A fade only: moving or scaling a layer this big costs phones a lot of memory */
   .closer-view {
     background: #140e09;
-    animation: rise-in 500ms var(--ease-gallery) both;
+    animation: closer-fade 350ms var(--ease-gallery) both;
+  }
+  @keyframes closer-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   .work-page {
@@ -1440,6 +1445,18 @@
   .site-backdrop img {
     opacity: 0.2;
     filter: blur(1.5px) saturate(0.75);
+  }
+  /* Phones: blur effects on fixed, full-screen layers are redrawn at every zoom level and can
+     run the browser out of memory, so touch screens get the same look without them. */
+  @media (pointer: coarse) {
+    .site-backdrop img {
+      filter: none;
+    }
+    .site-nav[data-solid],
+    .viewing-close {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   }
   .site-backdrop::after {
     content: "";

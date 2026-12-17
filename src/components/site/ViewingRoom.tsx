@@ -150,11 +150,32 @@ export function ViewingRoom({ works, index, onIndexChange, onClose }: ViewingRoo
   );
 }
 
+/**
+ * Most pixels a close-up may ask the screen to draw. Phones paint about 3 device pixels per CSS
+ * pixel in each direction, so an unbounded close-up of a large painting used to need ~300 MB and
+ * made mobile browsers crash and reload. 12 million pixels (~48 MB) still shows the full detail
+ * of the stored image on a phone.
+ */
+const CLOSE_UP_PIXEL_BUDGET = 12_000_000;
+
+/** Width (in CSS pixels) of the close-up: big enough to look closer, small enough to stay in memory. */
+function closeUpWidth(natural: { width: number; height: number }) {
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const ratio = natural.height / natural.width;
+  const vmax = Math.max(window.innerWidth, window.innerHeight);
+  const wanted = Math.max(natural.width / dpr, vmax * 1.4);
+  const ceiling = Math.sqrt(CLOSE_UP_PIXEL_BUDGET / (dpr * dpr * ratio));
+  return Math.round(Math.min(wanted, ceiling));
+}
+
 /** Full-resolution inspection: drag (or scroll) to move around the painting, click to step back. */
 function CloserView({ art, onExit }: { art: Artwork; onExit: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
   const natural = displaySize(art);
+  // Only ever rendered after a click, so the window is there to measure.
+  const [width] = useState(() => closeUpWidth(natural));
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -168,10 +189,10 @@ function CloserView({ art, onExit }: { art: Artwork; onExit: () => void }) {
     <div
       ref={ref}
       tabIndex={-1}
-      aria-label="Close-up. Drag to move around the painting; click to step back."
+      aria-label="Close-up. Drag to move around the painting; tap or click to step back."
       className="closer-view pointer-events-auto absolute inset-0 z-10 cursor-grab overflow-auto active:cursor-grabbing"
       onPointerDown={(e) => {
-        if (e.pointerType !== "mouse" || !ref.current) return;
+        if (!ref.current) return;
         drag.current = { x: e.clientX, y: e.clientY, left: ref.current.scrollLeft, top: ref.current.scrollTop, moved: false };
       }}
       onPointerMove={(e) => {
@@ -180,17 +201,25 @@ function CloserView({ art, onExit }: { art: Artwork; onExit: () => void }) {
         const dx = e.clientX - d.x;
         const dy = e.clientY - d.y;
         if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
-        ref.current.scrollLeft = d.left - dx;
-        ref.current.scrollTop = d.top - dy;
+        // Fingers scroll the close-up natively; only a mouse needs moving by hand.
+        if (e.pointerType === "mouse") {
+          ref.current.scrollLeft = d.left - dx;
+          ref.current.scrollTop = d.top - dy;
+        }
       }}
       onPointerUp={() => {
-        const d = drag.current;
+        dragged.current = drag.current?.moved ?? false;
         drag.current = null;
-        if (d && !d.moved) onExit();
+      }}
+      onPointerCancel={() => (drag.current = null)}
+      // Step back on the click itself (not on pointer-up), or the same tap reopens the close-up.
+      onClick={() => {
+        if (dragged.current) dragged.current = false;
+        else onExit();
       }}
       onPointerLeave={() => (drag.current = null)}
     >
-      <div className="grid min-h-full min-w-full place-items-center p-[10vmin]">
+      <div className="grid min-h-full min-w-full place-items-center p-[6vmin]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={publicImageUrl(art.image_path)}
@@ -198,8 +227,9 @@ function CloserView({ art, onExit }: { art: Artwork; onExit: () => void }) {
           width={natural.width}
           height={natural.height}
           draggable={false}
-          className="max-w-none select-none shadow-[0_30px_60px_-20px_rgb(0_0_0/0.8)]"
-          style={{ width: `max(${natural.width}px, 140vmax)`, height: "auto" }}
+          decoding="async"
+          className="max-w-none select-none"
+          style={{ width: `${width}px`, height: "auto" }}
         />
       </div>
     </div>
