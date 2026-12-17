@@ -21,3 +21,11 @@ export const garamond = localFont({
   display: "swap",
   fallback: ["Garamond", "Georgia", "serif"],
 });
+
+/** Italianno: the hand-written painting titles under each work in the gallery. */
+export const italianno = localFont({
+  src: [{ path: "../fonts/italianno-latin-400-normal.woff2", weight: "400", style: "normal" }],
+  variable: "--font-italianno",
+  display: "swap",
+  fallback: ["Brush Script MT", "cursive"],
+});

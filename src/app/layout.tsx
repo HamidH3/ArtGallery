@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { SITE_URL } from "@/lib/config";
 import { getSiteSettings } from "@/lib/data";
-import { cormorant, garamond } from "./fonts";
+import { cormorant, garamond, italianno } from "./fonts";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -27,7 +27,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className={`${cormorant.variable} ${garamond.variable}`}>
+    <html lang="en-GB" className={`${cormorant.variable} ${garamond.variable} ${italianno.variable}`}>
       <body className="min-h-svh">{children}</body>
     </html>
   );

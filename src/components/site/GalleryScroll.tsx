@@ -8,8 +8,8 @@ import { useLightsUp } from "./useLightsUp";
 import { ViewingRoom } from "./ViewingRoom";
 
 /**
- * The collection as one continuous walk: every painting hung on its own, centred, in order,
- * with no labels. Selecting one opens it larger. Paintings marked "hang larger" get more wall.
+ * The collection as one continuous walk, two paintings to a row, in order, each with its title
+ * written underneath. Selecting one opens it larger.
  */
 export function GalleryScroll({ works }: { works: Artwork[] }) {
   const [active, setActive] = useState<number | null>(null);
@@ -69,10 +69,10 @@ export function GalleryScroll({ works }: { works: Artwork[] }) {
   }, [works]);
 
   return (
-    <section id="collection" aria-label="Paintings" className="gallery-scroll relative px-5 pt-[clamp(5rem,14vh,9rem)] pb-[clamp(7rem,18vh,12rem)] sm:px-10">
-      <ol className="flex flex-col items-center gap-[clamp(6rem,17vh,12rem)]">
+    <section id="collection" aria-label="Paintings" className="gallery-scroll relative px-4 pt-[clamp(5rem,14vh,9rem)] pb-[clamp(7rem,18vh,12rem)] sm:px-10">
+      <ol className="gallery-pairs">
         {works.map((art, i) => (
-          <HungPainting key={art.id} art={art} first={i === 0} onOpen={(el) => open(i, el)} />
+          <HungPainting key={art.id} art={art} preload={i < 2} onOpen={(el) => open(i, el)} />
         ))}
       </ol>
 
@@ -83,33 +83,28 @@ export function GalleryScroll({ works }: { works: Artwork[] }) {
   );
 }
 
-function HungPainting({ art, first, onOpen }: { art: Artwork; first: boolean; onOpen: (el: HTMLElement) => void }) {
+function HungPainting({ art, preload, onOpen }: { art: Artwork; preload: boolean; onOpen: (el: HTMLElement) => void }) {
   const ref = useLightsUp<HTMLLIElement>();
   const fa = framedAspect(art);
-  const large = art.is_featured;
-  // Landscapes are limited by the width of the room, portraits by the height of the screen.
-  const maxVw = large ? 92 : fa >= 1.15 ? 82 : 72;
-  const maxPx = large ? 1320 : fa >= 1.15 ? 1080 : 820;
-  const maxSvh = large ? 86 : 76;
+  // Each painting fills its half of the row; tall portraits are kept within the height of the screen.
+  const maxWidth = `min(100%, 720px, calc(60svh * ${fa.toFixed(4)}))`;
 
   return (
-    <li
-      ref={ref}
-      className="hang-reveal picture-light w-full"
-      style={{ maxWidth: `min(${maxVw}vw, ${maxPx}px, calc(${maxSvh}svh * ${fa.toFixed(4)}))` }}
-    >
+    <li ref={ref} className="gallery-pair-item hang-reveal picture-light">
       <button
         type="button"
         className="work-button block w-full cursor-zoom-in"
+        style={{ maxWidth }}
         onClick={(e) => onOpen(e.currentTarget)}
         aria-label={art.placeholder ? "Empty frame" : `View ${art.title} larger`}
       >
         <Frame
           art={art}
-          sizes={`(min-width: 768px) min(${maxVw}vw, ${maxPx}px), 92vw`}
-          preload={first}
+          sizes="(min-width: 1560px) 720px, 46vw"
+          preload={preload}
         />
       </button>
+      {art.placeholder || !art.title ? null : <p className="painting-name">{art.title}</p>}
     </li>
   );
 }

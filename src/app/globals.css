@@ -26,6 +26,7 @@
 
   --font-display: var(--font-cormorant), "Cormorant Garamond", Garamond, "Times New Roman", serif;
   --font-body: var(--font-garamond), "EB Garamond", Garamond, Georgia, serif;
+  --font-script: var(--font-italianno), "Italianno", "Brush Script MT", cursive;
   --font-serif: var(--font-body);
   --font-sans: var(--font-body);
 
@@ -688,6 +689,46 @@
   }
   .work-button:focus-visible {
     outline-offset: 10px;
+  }
+
+  /* The gallery: two paintings to a row, bottoms level so the titles share a line */
+  .gallery-pairs {
+    --pair-gap: clamp(1rem, 4.5vw, 5rem);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-end;
+    column-gap: var(--pair-gap);
+    row-gap: clamp(2.75rem, 7vh, 4.5rem);
+    max-width: 1560px;
+    margin-inline: auto;
+  }
+  .gallery-pair-item {
+    flex: 0 0 calc((100% - var(--pair-gap)) / 2);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  @media (min-width: 48rem) {
+    .gallery-pairs {
+      row-gap: clamp(4.5rem, 11vh, 8.5rem);
+    }
+  }
+
+  /* The painting's title, hand-written underneath in gold ink */
+  .painting-name {
+    margin-top: clamp(0.55rem, 1.4vw, 1.15rem);
+    max-width: 100%;
+    padding-inline: 0.25em;
+    font-family: var(--font-script);
+    font-size: clamp(1.3rem, 0.95rem + 1.35vw, 2.15rem);
+    line-height: 1.05;
+    color: #d6b874;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
   }
   .work-button:hover + * h3,
   .cabinet-item:has(.work-button:hover) .cabinet-caption .italic {

@@ -65,7 +65,7 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
   const [frame, setFrame] = useState<FrameStyle>(
     artwork ? (artwork.frame_style === "auto" ? resolveFrame(artwork) : artwork.frame_style) : "walnut",
   );
-  const [featured, setFeatured] = useState(artwork?.is_featured ?? false);
+  const featured = artwork?.is_featured ?? false;
   const [published, setPublished] = useState(artwork?.is_published ?? true);
   const [forSale, setForSale] = useState(artwork?.print_available ?? false);
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -218,7 +218,6 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
         setDimensions("");
         setDescription("");
         setAltText("");
-        setFeatured(false);
         setPublished(true);
         setForSale(false);
         idRef.current = null;
@@ -321,12 +320,11 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
           </div>
         </fieldset>
 
-        <Field label="Name" htmlFor="title" error={titleError} optional hint="Only you see this. It labels the painting in your dashboard and in its web address.">
+        <Field label="Name" htmlFor="title" error={titleError} optional hint="Written in gold handwriting under the painting in the gallery, and used in its web address.">
           <TextInput id="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />
         </Field>
 
         <div className="space-y-5 border-t border-gold/25 pt-7">
-          <Toggle checked={featured} onChange={setFeatured} label="Hang it larger" description="Give this painting more wall space than the others." />
           <Toggle checked={published} onChange={setPublished} label="On view" description="Turn off to hide the painting from visitors without deleting it." />
           <Toggle
             checked={forSale}
@@ -426,9 +424,10 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
       <aside className="lg:sticky lg:top-36 lg:self-start" aria-label="Preview">
         <p className="admin-label">How it will hang</p>
         <div className="admin-preview admin-preview-dark">
-          <div className="mx-auto" style={{ width: `min(${featured ? 86 : 72}%, calc(${featured ? 52 : 44}svh * ${fa.toFixed(4)}))` }}>
+          <div className="mx-auto" style={{ width: `min(72%, calc(44svh * ${fa.toFixed(4)}))` }}>
             <Frame art={previewArt} sizes="40vw" srcOverride={picked?.url} />
           </div>
+          {title.trim() ? <p className="painting-name">{title.trim()}</p> : null}
           {!published ? <p className="mt-6 text-center text-[0.92rem] italic text-wall-muted">Hidden from visitors</p> : null}
         </div>
       </aside>
