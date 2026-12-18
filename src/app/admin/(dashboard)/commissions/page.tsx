@@ -11,7 +11,7 @@ export default async function CommissionsPage() {
   const missing = [
     missingTable && "run supabase/migrations/20261218100000_commissions.sql in the Supabase SQL Editor",
     !isSecretKeyConfigured && "add SUPABASE_SECRET_KEY in Vercel",
-    !isMailConfigured && "add GMAIL_APP_PASSWORD in Vercel",
+    !isMailConfigured && "add RESEND_API_KEY in Vercel so requests are emailed to you",
   ].filter(Boolean) as string[];
 
   return (

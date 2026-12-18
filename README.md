@@ -171,9 +171,14 @@ Setup (once):
 1. **Supabase:** run `supabase/migrations/20261218100000_commissions.sql` in the SQL Editor.
 2. **Supabase secret key:** Project Settings → API Keys → Secret keys. Copy one (`sb_secret_…`)
    and add it in Vercel as `SUPABASE_SECRET_KEY`, type **Secret**. Only the server uses it.
-3. **Gmail app password:** in the hhartgall3ry@gmail.com Google account, turn on 2-Step
-   Verification, then make an app password (myaccount.google.com/apppasswords). Add the 16 letters
-   in Vercel as `GMAIL_APP_PASSWORD`, type **Secret**. Never use the account's normal password.
+3. **Email (Resend):** sign up at resend.com with hhartgall3ry@gmail.com. Under **Domains**, add
+   `hhartgallery.website` and copy the DNS records it shows into the domain's DNS settings, then
+   press Verify. Under **API Keys**, create a key with "Sending access" and add it in Vercel as
+   `RESEND_API_KEY`, type **Secret**. Mail is sent from `commissions@hhartgallery.website`
+   (change with `RESEND_FROM`); replies go to hhartgall3ry@gmail.com. Until the domain is
+   verified, only your own copy is sent (from Resend's test address); visitors' copies start once
+   it is. (Gmail also works instead: set `GMAIL_APP_PASSWORD` to an app password and leave
+   `RESEND_API_KEY` unset.)
 4. Redeploy.
 
 Requests are limited to 3 an hour from one visitor and 40 an hour in total, and a hidden field
