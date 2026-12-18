@@ -1,5 +1,7 @@
 "use client";
 
+import { ShoppingBag } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { framedAspect } from "@/lib/hang";
 import type { Artwork } from "@/lib/types";
@@ -104,7 +106,16 @@ function HungPainting({ art, preload, onOpen }: { art: Artwork; preload: boolean
           preload={preload}
         />
       </button>
-      {art.placeholder || !art.title ? null : <p className="painting-name">{art.title}</p>}
+      {art.placeholder ? null : (
+        <div className="painting-caption">
+          {art.title ? <p className="painting-name">{art.title}</p> : null}
+          {art.print_available ? (
+            <Link href={`/purchase/${art.slug}`} className="print-mark" aria-label={`Buy a print of ${art.title}`} title="Prints available">
+              <ShoppingBag size={15} strokeWidth={1.4} aria-hidden />
+            </Link>
+          ) : null}
+        </div>
+      )}
     </li>
   );
 }

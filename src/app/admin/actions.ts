@@ -400,6 +400,30 @@ export async function discardUploads(paths: { public: string[]; originals: strin
 }
 
 // ---------------------------------------------------------------------------------------------
+//  Commission requests
+// ---------------------------------------------------------------------------------------------
+
+const COMMISSION_STATUS_VALUES = ["new", "replied", "in-progress", "done", "declined"];
+
+export async function updateCommission(id: string, change: { status?: string; notes?: string }): Promise<ActionResult> {
+  try {
+    const supabase = await requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Unknown request.");
+    const row: Record<string, unknown> = {};
+    if (change.status !== undefined) {
+      if (!COMMISSION_STATUS_VALUES.includes(change.status)) throw new Error("Unknown status.");
+      row.status = change.status;
+    }
+    if (change.notes !== undefined) row.notes = change.notes.trim().slice(0, 4000) || null;
+    const { error } = await supabase.from("commissions").update(row).eq("id", id);
+    if (error) throw new Error(`Could not save: ${error.message}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 //  Storage helpers
 // ---------------------------------------------------------------------------------------------
 

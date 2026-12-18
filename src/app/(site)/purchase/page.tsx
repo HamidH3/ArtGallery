@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CommissionForm } from "@/components/site/CommissionForm";
 import { Frame } from "@/components/site/Frame";
 import { Lozenge } from "@/components/site/Ornaments";
+import { COMMISSION_INTRO } from "@/content/commissions";
 import { formatPrice, LOWEST_PRICE, SHOP_INTRO } from "@/content/prints";
 import { getArtworks } from "@/lib/data";
 import { framedAspect } from "@/lib/hang";
 import { ShopSmallPrint } from "./ShopSmallPrint";
 
 export const metadata: Metadata = {
-  title: "Purchase prints",
-  description: SHOP_INTRO,
+  title: "Commissions and prints",
+  description: `${COMMISSION_INTRO} ${SHOP_INTRO}`,
 };
 
 export default async function PurchasePage() {
@@ -17,8 +19,17 @@ export default async function PurchasePage() {
 
   return (
     <div className="px-5 pt-[calc(var(--nav-h)+4.5rem)] pb-28 sm:px-10 lg:px-16">
-      <header className="mx-auto max-w-[36rem] text-center">
-        <h1 className="font-display text-[2.8rem] leading-none font-light text-ivory sm:text-[3.6rem]">Prints</h1>
+      <section id="commissions" aria-labelledby="commissions-title" className="commission-panel mx-auto max-w-[48rem] scroll-mt-[calc(var(--nav-h)+1.5rem)] text-center">
+        <h1 id="commissions-title" className="font-display text-[2.6rem] leading-none font-light text-ivory sm:text-[3.3rem]">
+          Commissions are open
+        </h1>
+        <Lozenge className="mx-auto mt-6 text-gold-light/75" />
+        <p className="mx-auto mt-6 max-w-[34rem] text-[1.12rem] leading-[1.7] text-wall-text/85">{COMMISSION_INTRO}</p>
+        <CommissionForm />
+      </section>
+
+      <header className="mx-auto mt-24 max-w-[36rem] text-center sm:mt-28">
+        <h2 className="font-display text-[2.8rem] leading-none font-light text-ivory sm:text-[3.6rem]">Prints</h2>
         <Lozenge className="mx-auto mt-6 text-gold-light/75" />
         <p className="mt-6 text-[1.12rem] leading-[1.7] text-wall-text/85">{SHOP_INTRO}</p>
         <p className="mt-2 font-display text-[1.15rem] italic text-gold-pale">Choose a painting to see the sizes.</p>

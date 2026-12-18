@@ -210,3 +210,21 @@ export async function uploadAboutPhoto(file: File, longEdge = 2000) {
     bitmap.close();
   }
 }
+
+/**
+ * Shrinks a visitor's reference photo in their browser before it is sent with a commission
+ * request: a sharp JPEG no larger than `maxBytes`, with the camera's rotation applied.
+ */
+export async function prepareReferencePhoto(file: File, longEdge: number, maxBytes: number): Promise<Blob> {
+  const bitmap = await decode(file);
+  try {
+    for (const [edge, quality] of [[longEdge, 0.84], [longEdge, 0.72], [Math.round(longEdge * 0.75), 0.72], [Math.round(longEdge * 0.55), 0.7]] as const) {
+      const canvas = resize(bitmap, edge);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (blob && blob.size <= maxBytes) return blob;
+    }
+    throw new Error("That photo is too large to send. Please try a smaller one.");
+  } finally {
+    bitmap.close();
+  }
+}

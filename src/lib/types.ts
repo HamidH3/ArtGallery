@@ -82,3 +82,19 @@ export interface AboutSection {
   created_at?: string;
   updated_at?: string;
 }
+
+export interface Commission {
+  id: string;
+  ref: string;
+  name: string;
+  email: string;
+  message: string;
+  photo_paths: string[];
+  status: "new" | "replied" | "in-progress" | "done" | "declined";
+  notes: string | null;
+  email_sent: boolean;
+  created_at: string;
+  updated_at: string;
+  /** Short-lived links to the reference photos, made for the dashboard. */
+  photo_urls?: string[];
+}

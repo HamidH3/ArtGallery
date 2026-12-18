@@ -157,3 +157,24 @@ Setup:
 1. Run `supabase/migrations/20261117000000_prints.sql` in the Supabase SQL Editor.
 2. Create a Stripe account, then add `STRIPE_SECRET_KEY` to Vercel (type **Secret**; never `NEXT_PUBLIC_`) and redeploy. Use a `sk_test_…` key to try it with Stripe's test cards, then switch to the `sk_live_…` key.
 3. In Stripe: turn on customer receipt emails and payment notifications, keep only Cards and Apple Pay switched on under Payment methods, and set your branding.
+
+## Commission requests
+
+The top of the Purchase page has a **Request a commission** form. A visitor writes a message and
+can attach up to five photos (shrunk in their browser first). Each request gets a reference number
+such as `HH-2612-K7QD`, is saved for the dashboard's **Commissions** tab, is emailed to
+`hhartgall3ry@gmail.com` with the photos attached (reply to that email to answer the visitor), and
+the visitor gets a copy with their reference number.
+
+Setup (once):
+
+1. **Supabase:** run `supabase/migrations/20261218100000_commissions.sql` in the SQL Editor.
+2. **Supabase secret key:** Project Settings → API Keys → Secret keys. Copy one (`sb_secret_…`)
+   and add it in Vercel as `SUPABASE_SECRET_KEY`, type **Secret**. Only the server uses it.
+3. **Gmail app password:** in the hhartgall3ry@gmail.com Google account, turn on 2-Step
+   Verification, then make an app password (myaccount.google.com/apppasswords). Add the 16 letters
+   in Vercel as `GMAIL_APP_PASSWORD`, type **Secret**. Never use the account's normal password.
+4. Redeploy.
+
+Requests are limited to 3 an hour from one visitor and 40 an hour in total, and a hidden field
+catches simple spam bots.

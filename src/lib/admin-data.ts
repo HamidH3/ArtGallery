@@ -2,7 +2,7 @@ import "server-only";
 import { isSupabaseConfigured } from "./config";
 import { defaultSettings } from "./preview-data";
 import { createSessionClient } from "./supabase/server";
-import type { AboutSection, Artwork, SiteSettings } from "./types";
+import type { AboutSection, Artwork, Commission, SiteSettings } from "./types";
 
 export type AdminState =
   | { status: "unconfigured" }
@@ -66,4 +66,22 @@ export async function getAboutForEdit(): Promise<AboutSection[]> {
   const { data, error } = await supabase.from("about_sections").select("*").order("display_order", { ascending: true });
   if (error) throw new Error(`Could not load the About page: ${error.message}`);
   return (data ?? []) as AboutSection[];
+}
+
+/** Commission requests, newest first, with an hour-long link to each reference photo. */
+export async function getCommissions(): Promise<{ commissions: Commission[]; missingTable: boolean }> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.from("commissions").select("*").order("created_at", { ascending: false }).limit(500);
+  if (error) {
+    if (/commissions/.test(error.message) && /(does not exist|schema cache|Could not find)/i.test(error.message)) return { commissions: [], missingTable: true };
+    throw new Error(`Could not load commission requests: ${error.message}`);
+  }
+  const rows = (data ?? []) as Commission[];
+  const paths = rows.flatMap((r) => r.photo_paths ?? []);
+  if (paths.length) {
+    const { data: signed } = await supabase.storage.from("commission-photos").createSignedUrls(paths, 3600);
+    const byPath = new Map((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
+    for (const r of rows) r.photo_urls = (r.photo_paths ?? []).map((p) => byPath.get(p)).filter((u): u is string => !!u);
+  }
+  return { commissions: rows, missingTable: false };
 }

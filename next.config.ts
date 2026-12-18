@@ -13,6 +13,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  experimental: {
+    // Commission requests carry up to five reference photos, shrunk in the browser first.
+    // Vercel accepts request bodies up to 4.5 MB.
+    serverActions: { bodySizeLimit: "4.4mb" },
+  },
   images: {
     // AVIF first for modern browsers, WebP as the fallback.
     formats: ["image/avif", "image/webp"],
