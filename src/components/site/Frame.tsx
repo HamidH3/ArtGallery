@@ -1,6 +1,6 @@
 import Image from "next/image";
 import type { CSSProperties } from "react";
-import { publicImageUrl, resolveFrame } from "@/lib/images";
+import { isCarvedFrame, isPeriodFrame, publicImageUrl, resolveFrame } from "@/lib/images";
 import type { Artwork } from "@/lib/types";
 
 interface FrameProps {
@@ -24,7 +24,7 @@ export function Frame({ art, sizes, preload, className = "", style, srcOverride 
   const isEmpty = art.placeholder || !src;
 
   return (
-    <div className={`frame frame-${frame} ${className}`} style={style}>
+    <div className={`frame frame-${frame} ${isCarvedFrame(frame) ? "frame-carved" : ""} ${isPeriodFrame(frame) ? "frame-period" : ""} ${className}`} style={style}>
       <div className="frame-body">
         <div className="frame-liner">
           <div

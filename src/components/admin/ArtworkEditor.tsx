@@ -33,6 +33,15 @@ const FRAME_OPTIONS: { value: FrameStyle; label: string; note: string }[] = [
   { value: "walnut", label: "Dark walnut", note: "Deep wood with a thin gold edge" },
   { value: "gilt", label: "Aged gilt", note: "Dark, tarnished gold moulding" },
   { value: "paper", label: "Black with mount", note: "Black frame, ivory mount: suits drawings" },
+  { value: "victorian-gilt", label: "Victorian gilt", note: "Wide 19th-century gold frame: acanthus, egg-and-dart, big carved corners" },
+  { value: "fluted-gilt", label: "Fluted gilt", note: "19th-century gold with a wide fluted hollow and laurel edge" },
+  { value: "barbizon-gilt", label: "Barbizon gilt", note: "Old, deep gold with a smooth hollow and shell corners" },
+  { value: "carved-gold", label: "Carved gold", note: "Gilded acanthus leaves and pearls, like a Louis XIV frame" },
+  { value: "black-gold", label: "Black and gold", note: "Dutch ebony ripples with a gilt egg-and-dart edge" },
+  { value: "old-silver", label: "Old silver", note: "Tarnished silver leaf with carved leaves" },
+  { value: "venetian-red", label: "Venetian red", note: "Deep red lacquer with worn gilt carving" },
+  { value: "florentine-green", label: "Florentine green", note: "Dark green with gilt rosettes, Renaissance style" },
+  { value: "carved-oak", label: "Carved oak", note: "Dark carved wood with beading, no gold" },
   { value: "none", label: "No frame", note: "Just the canvas" },
 ];
 

@@ -20,8 +20,24 @@ export function aspect(art: Pick<Artwork, "width" | "height">) {
   return art.width > 0 && art.height > 0 ? art.width / art.height : 4 / 5;
 }
 
+/** Museum frames with carved mouldings, drawn from the SVGs in public/frames. */
+export const CARVED_FRAMES = ["carved-gold", "black-gold", "old-silver", "venetian-red", "florentine-green", "carved-oak"] as const;
+
+export function isCarvedFrame(frame: string): boolean {
+  return (CARVED_FRAMES as readonly string[]).includes(frame);
+}
+
+/** Heavy 19th-century gilt frames, rendered as lit carving (WebP images in public/frames). */
+export const PERIOD_FRAMES = ["victorian-gilt", "fluted-gilt", "barbizon-gilt"] as const;
+
+export function isPeriodFrame(frame: string): boolean {
+  return (PERIOD_FRAMES as readonly string[]).includes(frame);
+}
+
 /** Extra width/height the frame adds, as a fraction of the picture width. Used to keep framed works in proportion. */
 export function frameAllowance(frame: Exclude<FrameStyle, "auto">) {
+  if (isPeriodFrame(frame)) return 0.25;
+  if (isCarvedFrame(frame)) return 0.18;
   switch (frame) {
     case "paper":
       return 0.25;

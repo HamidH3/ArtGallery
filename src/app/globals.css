@@ -309,6 +309,93 @@
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
   }
 
+  /* Carved museum frames. Each moulding is an SVG (public/frames, made by scripts/frame-gen.py):
+     its corners stay as drawn and the middle of each side repeats along the frame. */
+  .frame-carved .frame-body {
+    --fw: max(12px, 8.5cqi);
+    padding: 0;
+    border: var(--fw) solid transparent;
+    border-image: var(--frame-src) 100 round;
+    /* the moulding's own colour shows through any hairline between repeats */
+    background-color: var(--frame-base);
+    box-shadow:
+      0 30px 50px -22px rgb(0 0 0 / 0.85),
+      0 8px 16px -8px rgb(0 0 0 / 0.6);
+  }
+  /* whole pixels, so no hairlines show where the repeats join */
+  @supports (width: round(1.5px, 1px)) {
+    .frame-carved .frame-body {
+      --fw: round(max(12px, 8.5cqi), 1px);
+    }
+  }
+  /* 19th-century gilt frames: lit carving as WebP border images (scripts/gilt-frame-gen.py).
+     Wide and heavy, like the frames on old masters in a museum. */
+  .frame-period .frame-body {
+    --fw: max(14px, 12cqi);
+    padding: 0;
+    border: var(--fw) solid transparent;
+    border-image: var(--frame-src) 240 round;
+    background-color: var(--frame-base);
+    box-shadow:
+      0 34px 56px -24px rgb(0 0 0 / 0.9),
+      0 10px 18px -8px rgb(0 0 0 / 0.65);
+  }
+  @supports (width: round(1.5px, 1px)) {
+    .frame-period .frame-body {
+      --fw: round(max(14px, 12cqi), 1px);
+    }
+  }
+  .frame-period .frame-liner {
+    --slip: max(1px, 0.35cqi);
+    background: #1a1006;
+  }
+  .frame-victorian-gilt {
+    --frame-src: url("/frames/victorian-gilt.webp");
+    --frame-base: #9a7434;
+  }
+  .frame-fluted-gilt {
+    --frame-src: url("/frames/fluted-gilt.webp");
+    --frame-base: #a8843f;
+  }
+  .frame-barbizon-gilt {
+    --frame-src: url("/frames/barbizon-gilt.webp");
+    --frame-base: #8d6424;
+  }
+  .frame-carved .frame-liner {
+    --slip: max(1px, 0.45cqi);
+    background: var(--frame-slip);
+  }
+  .frame-carved-gold {
+    --frame-src: url("/frames/carved-gold.svg");
+    --frame-base: #8a6a35;
+    --frame-slip: #2a1d09;
+  }
+  .frame-black-gold {
+    --frame-src: url("/frames/black-gold.svg");
+    --frame-base: #1a1614;
+    --frame-slip: #0a0807;
+  }
+  .frame-old-silver {
+    --frame-src: url("/frames/old-silver.svg");
+    --frame-base: #7b7d79;
+    --frame-slip: #2f302d;
+  }
+  .frame-venetian-red {
+    --frame-src: url("/frames/venetian-red.svg");
+    --frame-base: #6a1c14;
+    --frame-slip: #3a2a10;
+  }
+  .frame-florentine-green {
+    --frame-src: url("/frames/florentine-green.svg");
+    --frame-base: #1f3b2e;
+    --frame-slip: #3d2c10;
+  }
+  .frame-carved-oak {
+    --frame-src: url("/frames/carved-oak.svg");
+    --frame-base: #43291a;
+    --frame-slip: #170d06;
+  }
+
   /* Picture light: a soft pool of warm light on the wall above each work */
   .picture-light {
     position: relative;
@@ -1554,6 +1641,60 @@
   .admin-swatch-paper {
     border: 3px solid #121010;
     background: radial-gradient(circle, #cfc2a5 30%, #e8dfca 32%);
+  }
+  .admin-swatch-victorian-gilt,
+  .admin-thumb-victorian-gilt img {
+    border: 8px solid #9a7434;
+    border-image: url("/frames/victorian-gilt.webp") 240 round;
+    background: #2a241c;
+  }
+  .admin-swatch-fluted-gilt,
+  .admin-thumb-fluted-gilt img {
+    border: 8px solid #a8843f;
+    border-image: url("/frames/fluted-gilt.webp") 240 round;
+    background: #2a241c;
+  }
+  .admin-swatch-barbizon-gilt,
+  .admin-thumb-barbizon-gilt img {
+    border: 8px solid #8d6424;
+    border-image: url("/frames/barbizon-gilt.webp") 240 round;
+    background: #2a241c;
+  }
+  .admin-swatch-carved-gold,
+  .admin-thumb-carved-gold img {
+    border: 7px solid #8a6a35;
+    border-image: url("/frames/carved-gold.svg") 100 round;
+    background: #2a241c;
+  }
+  .admin-swatch-black-gold,
+  .admin-thumb-black-gold img {
+    border: 7px solid #1a1614;
+    border-image: url("/frames/black-gold.svg") 100 round;
+    background: #2a241c;
+  }
+  .admin-swatch-old-silver,
+  .admin-thumb-old-silver img {
+    border: 7px solid #7b7d79;
+    border-image: url("/frames/old-silver.svg") 100 round;
+    background: #2a241c;
+  }
+  .admin-swatch-venetian-red,
+  .admin-thumb-venetian-red img {
+    border: 7px solid #6a1c14;
+    border-image: url("/frames/venetian-red.svg") 100 round;
+    background: #2a241c;
+  }
+  .admin-swatch-florentine-green,
+  .admin-thumb-florentine-green img {
+    border: 7px solid #1f3b2e;
+    border-image: url("/frames/florentine-green.svg") 100 round;
+    background: #2a241c;
+  }
+  .admin-swatch-carved-oak,
+  .admin-thumb-carved-oak img {
+    border: 7px solid #43291a;
+    border-image: url("/frames/carved-oak.svg") 100 round;
+    background: #2a241c;
   }
 }
 

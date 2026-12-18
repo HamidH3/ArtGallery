@@ -10,10 +10,28 @@ import type { AboutSectionKind, FrameStyle, SiteSettings } from "@/lib/types";
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const FRAMES: FrameStyle[] = ["auto", "gilt", "walnut", "paper", "none"];
+const FRAMES: FrameStyle[] = [
+  "auto",
+  "gilt",
+  "walnut",
+  "paper",
+  "none",
+  "carved-gold",
+  "black-gold",
+  "old-silver",
+  "venetian-red",
+  "florentine-green",
+  "carved-oak",
+  "victorian-gilt",
+  "fluted-gilt",
+  "barbizon-gilt",
+];
 
 /** The prints column only exists once supabase/migrations/20261117000000_prints.sql has been run. */
 function explainDbError(message: string, prefix: string) {
+  if (message.includes("frame_style")) {
+    return "The new frames aren't set up in the database yet. In Supabase, open the SQL Editor and run supabase/migrations/20261218000000_carved_frames.sql, then try again.";
+  }
   if (message.includes("print_available")) {
     return "Prints aren't set up in the database yet. In Supabase, open the SQL Editor and run supabase/migrations/20261117000000_prints.sql, then try again.";
   }

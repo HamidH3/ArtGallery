@@ -1,4 +1,18 @@
-export type FrameStyle = "auto" | "gilt" | "walnut" | "paper" | "none";
+export type FrameStyle =
+  | "auto"
+  | "gilt"
+  | "walnut"
+  | "paper"
+  | "none"
+  | "carved-gold"
+  | "black-gold"
+  | "old-silver"
+  | "venetian-red"
+  | "florentine-green"
+  | "carved-oak"
+  | "victorian-gilt"
+  | "fluted-gilt"
+  | "barbizon-gilt";
 
 export interface Artwork {
   id: string;
