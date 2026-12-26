@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { BasketButton } from "./BasketButton";
 
 /**
  * Gallery · wordmark · About. Symmetrical, like the lettering over a museum entrance.
@@ -43,7 +44,11 @@ export function SiteNav({ name }: { name: string }) {
           <Link href="/" className="nav-link" aria-current={galleryCurrent ? "page" : undefined}>
             Gallery
           </Link>
-          <Link href="/purchase" className="nav-link" aria-current={pathname.startsWith("/purchase") ? "page" : undefined}>
+          <Link
+            href="/purchase"
+            className="nav-link"
+            aria-current={pathname.startsWith("/purchase") && pathname !== "/purchase/basket" ? "page" : undefined}
+          >
             Purchase
           </Link>
         </div>
@@ -56,9 +61,12 @@ export function SiteNav({ name }: { name: string }) {
         >
           <Image src="/logo.png" alt="" width={880} height={1172} priority className="h-12 w-auto sm:h-14" />
         </Link>
-        <Link href="/about" className="nav-link justify-self-end" aria-current={pathname === "/about" ? "page" : undefined}>
-          About
-        </Link>
+        <div className="flex items-center gap-4 justify-self-end sm:gap-8">
+          <Link href="/about" className="nav-link" aria-current={pathname === "/about" ? "page" : undefined}>
+            About
+          </Link>
+          <BasketButton current={pathname === "/purchase/basket"} />
+        </div>
       </nav>
     </header>
   );

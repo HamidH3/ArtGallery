@@ -2,6 +2,7 @@ import "server-only";
 import { isSupabaseConfigured } from "./config";
 import { defaultSettings } from "./preview-data";
 import { createSessionClient } from "./supabase/server";
+import type { Order } from "./shop/orders";
 import type { AboutSection, Artwork, Commission, SiteSettings } from "./types";
 
 export type AdminState =
@@ -84,4 +85,73 @@ export async function getCommissions(): Promise<{ commissions: Commission[]; mis
     for (const r of rows) r.photo_urls = (r.photo_paths ?? []).map((p) => byPath.get(p)).filter((u): u is string => !!u);
   }
   return { commissions: rows, missingTable: false };
+}
+
+/** Print orders, newest first. Unpaid ones are checkouts that were started but never paid. */
+export async function getOrders(): Promise<{ orders: Order[]; missingTable: boolean }> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.from("orders").select("*").order("created_at", { ascending: false }).limit(500);
+  if (error) {
+    if (/orders/.test(error.message) && /(does not exist|schema cache|Could not find)/i.test(error.message)) return { orders: [], missingTable: true };
+    throw new Error(`Could not load orders: ${error.message}`);
+  }
+  return { orders: (data ?? []) as Order[], missingTable: false };
+}
+
+export interface Customer {
+  /** Lower-case email address: one customer per address. */
+  key: string;
+  /** 1 for the first person who ever bought, 2 for the next, … */
+  number: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  address: string[];
+  orders: Order[];
+  orderCount: number;
+  itemCount: number;
+  spent: number;
+  firstOrderAt: string;
+  lastOrderAt: string;
+  latestInvoice: string | null;
+}
+
+const orderDate = (o: Order) => o.paid_at ?? o.created_at;
+
+/** Everyone who has paid for an order, built from the orders table (website and past orders). */
+export async function getCustomers(): Promise<{ customers: Customer[]; missingTable: boolean }> {
+  const { orders, missingTable } = await getOrders();
+  const byEmail = new Map<string, Order[]>();
+  for (const o of orders) {
+    if (o.status !== "paid") continue;
+    const key = o.email.trim().toLowerCase();
+    byEmail.set(key, [...(byEmail.get(key) ?? []), o]);
+  }
+
+  const customers: Customer[] = [...byEmail].map(([key, list]) => {
+    const sorted = [...list].sort((a, b) => orderDate(b).localeCompare(orderDate(a)));
+    const latest = sorted[0];
+    return {
+      key,
+      number: 0,
+      name: latest.customer_name,
+      email: latest.email,
+      phone: sorted.find((o) => o.phone)?.phone ?? null,
+      address: [latest.address_line1, latest.address_line2, [latest.city, latest.postcode].filter(Boolean).join(" ")].filter(
+        (l): l is string => Boolean(l && l.trim()),
+      ),
+      orders: sorted,
+      orderCount: sorted.length,
+      itemCount: sorted.reduce((n, o) => n + o.items.reduce((m, i) => m + i.quantity, 0), 0),
+      spent: sorted.reduce((n, o) => n + o.total, 0),
+      firstOrderAt: orderDate(sorted[sorted.length - 1]),
+      lastOrderAt: orderDate(latest),
+      latestInvoice: latest.invoice_number,
+    };
+  });
+
+  // Customer numbers follow the date of each person's first order.
+  [...customers].sort((a, b) => a.firstOrderAt.localeCompare(b.firstOrderAt)).forEach((c, i) => (c.number = i + 1));
+  customers.sort((a, b) => b.lastOrderAt.localeCompare(a.lastOrderAt));
+  return { customers, missingTable };
 }

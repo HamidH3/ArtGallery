@@ -171,15 +171,68 @@ Setup (once):
 1. **Supabase:** run `supabase/migrations/20261218100000_commissions.sql` in the SQL Editor.
 2. **Supabase secret key:** Project Settings → API Keys → Secret keys. Copy one (`sb_secret_…`)
    and add it in Vercel as `SUPABASE_SECRET_KEY`, type **Secret**. Only the server uses it.
-3. **Email (Resend):** sign up at resend.com with hhartgall3ry@gmail.com. Under **Domains**, add
+3. **Email:** see "Sending email" below. With Resend: sign up at resend.com with hhartgall3ry@gmail.com. Under **Domains**, add
    `hhartgallery.website` and copy the DNS records it shows into the domain's DNS settings, then
    press Verify. Under **API Keys**, create a key with "Sending access" and add it in Vercel as
    `RESEND_API_KEY`, type **Secret**. Mail is sent from `commissions@hhartgallery.website`
    (change with `RESEND_FROM`); replies go to hhartgall3ry@gmail.com. Until the domain is
    verified, only your own copy is sent (from Resend's test address); visitors' copies start once
-   it is. (Gmail also works instead: set `GMAIL_APP_PASSWORD` to an app password and leave
-   `RESEND_API_KEY` unset.)
+   it is.
 4. Redeploy.
 
 Requests are limited to 3 an hour from one visitor and 40 an hour in total, and a hidden field
 catches simple spam bots.
+
+## Basket, orders and invoices
+
+Customers add prints to a basket (kept in their browser), enter their UK delivery details on
+`/purchase/basket`, and pay on one Stripe Checkout page. The server works out every price from
+`src/content/prints.ts` and checks each painting is still for sale before saving a pending order.
+
+When Stripe confirms the payment, the webhook (`/api/stripe/webhook`) marks the order paid, gives
+it the next invoice number (`HH-YYYYMMDD-0013`, then 0014 and so on: one running sequence that
+starts at 13), makes the invoice PDF (`src/lib/shop/invoice-pdf.tsx`, fonts in
+`src/assets/invoice`, logo `public/invoice-logo.png`) and emails it to the customer (see "Sending
+email"). The thank-you page does the same as a back-up. The email is claimed in the database before
+it is sent, so retries never send it twice. Paid orders and their invoices are in the dashboard's
+**Orders** tab, and everyone who has bought is in the **Customers** tab.
+
+Setup (once):
+
+1. **Supabase:** run `supabase/migrations/20261226000000_orders.sql` in the SQL Editor.
+2. **Stripe webhook (test mode first):** Stripe → Developers → Webhooks → Add destination.
+   Events: `checkout.session.completed`. Endpoint URL:
+   `https://www.hhartgallery.website/api/stripe/webhook`. Copy the signing secret (`whsec_…`)
+   into Vercel as `STRIPE_WEBHOOK_SECRET` (type Secret) and redeploy.
+3. **Stripe key permissions:** the restricted key needs Checkout Sessions: Write (already set);
+   nothing else.
+4. Already needed from earlier: `SUPABASE_SECRET_KEY`, `STRIPE_SECRET_KEY`, and email (below).
+
+Going live: make a live restricted key and a live webhook (same URL and event; live mode has its
+own signing secret), put both in Vercel in place of the test ones, and redeploy.
+
+## Customers and past orders
+
+The dashboard's **Customers** tab lists everyone with a paid order, one row per email address:
+customer number (C-001 is whoever bought first), orders, total spent, latest order and invoice.
+Select a customer for their contact details, delivery address and every order with its invoice PDF.
+
+**Record a past order** adds an order paid outside the website (for example an invoice sent by
+hand, like INV-2026-001). Enter the invoice number and date, the customer, what they bought and
+the delivery charge, and optionally attach the PDF that was sent so the dashboard keeps that exact
+copy (otherwise one is made in the HH invoice style). Nothing is emailed. Past orders can be
+deleted from the customer page; website orders can't.
+
+## Sending email
+
+Invoices and commission emails are sent in one of two ways (both set in Vercel as type Secret):
+
+- **Gmail (preferred):** `GMAIL_APP_PASSWORD`, an app password for hhartgall3ry@gmail.com
+  (Google Account → Security → 2-Step Verification on → App passwords). Customers get mail from
+  hhartgall3ry@gmail.com and a copy of each sits in its Sent folder. `GMAIL_USER` changes the
+  address.
+- **Resend:** `RESEND_API_KEY`, with hhartgallery.website verified in Resend. Mail comes from
+  `orders@hhartgallery.website` (invoices, change with `ORDERS_FROM`) or
+  `commissions@hhartgallery.website` (change with `RESEND_FROM`), with replies going to Gmail.
+
+With both set, Gmail is used and Resend takes over if Gmail ever refuses a message.

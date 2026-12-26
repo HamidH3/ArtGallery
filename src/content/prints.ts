@@ -36,6 +36,15 @@ export const DELIVERY = {
 
 export const PAPER = "Giclée print on heavyweight archival matte paper";
 
+/** The short line under each print on the invoice. */
+export const PAPER_SHORT = "Giclée print, archival matte paper";
+
+/** How many of one print (in one size) can go in the basket. */
+export const MAX_QUANTITY = 10;
+
+/** Different prints (or sizes) in one basket. */
+export const MAX_BASKET_LINES = 20;
+
 export const SHOP_INTRO =
   "Prints of selected paintings, made to order on heavyweight archival paper and sent across the UK.";
 
@@ -52,6 +61,25 @@ export function formatPrice(pence: number) {
     pence / 100,
   );
 }
+
+/** "30 × 42 cm" for a size's paper. */
+export function sizeCm(size: PrintSize) {
+  return `${Math.round(size.paperMm[0] / 10)} × ${Math.round(size.paperMm[1] / 10)} cm`;
+}
+
+/** The invoice's "Print details and delivery" paragraph, built from the wording above. */
+export const INVOICE_PRINT_DETAILS = `${PAPER}, printed with a thin white border so nothing is cropped. Frames aren't included. Each print is made to order and posted within 5 working days by ${DELIVERY.label.charAt(0).toLowerCase()}${DELIVERY.label.slice(1)}, so allow up to two weeks for it to arrive.`;
+
+/** The invoice's terms: a bold heading, then the sentence. */
+export const INVOICE_TERMS: [string, string][] = [
+  ["Damage.", "If a print arrives damaged, message me with a photo and I'll replace it."],
+  ["Returns.", "You can cancel and return an unused print within 14 days of delivery for a refund."],
+  ["Payment.", "Paid securely by card or Apple Pay through Stripe. Your card details never reach this website."],
+  [
+    "Copyright.",
+    "The artist keeps the copyright in the artwork. The print is for personal display and may not be copied or resold as a reproduction.",
+  ],
+];
 
 export function sizeById(id: string) {
   return PRINT_SIZES.find((s) => s.id === id) ?? null;

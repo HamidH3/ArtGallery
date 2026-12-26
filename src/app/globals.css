@@ -1208,6 +1208,155 @@
     border-left-color: rgb(168 134 75 / 0.35);
     opacity: 0.8;
   }
+  .order-pill {
+    display: inline-block;
+    margin-left: 0.6rem;
+    padding: 0.05rem 0.55rem;
+    font-size: 0.82rem;
+    color: var(--color-walnut);
+    border: 1px solid rgb(168 134 75 / 0.55);
+    border-radius: 999px;
+    vertical-align: 0.1em;
+  }
+  .customer-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    margin-bottom: 2rem;
+    background: rgb(168 134 75 / 0.28);
+    border: 1px solid rgb(168 134 75 / 0.28);
+  }
+  @media (min-width: 48rem) {
+    .customer-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .customer-stats > div {
+    padding: 1rem 1.2rem;
+    background: rgb(250 246 236 / 0.92);
+  }
+  .customer-stats dt {
+    font-size: 0.9rem;
+    color: var(--color-umber);
+  }
+  .customer-stats dd {
+    margin-top: 0.2rem;
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    line-height: 1.1;
+    color: var(--color-ink);
+  }
+  .customer-table {
+    border: 1px solid rgb(168 134 75 / 0.3);
+    background: rgb(250 246 236 / 0.75);
+  }
+  .customer-row {
+    display: grid;
+    grid-template-columns: 4.2rem minmax(0, 1fr) auto;
+    gap: 0.3rem 1rem;
+    align-items: center;
+    padding: 0.9rem 1rem;
+    border-top: 1px solid rgb(168 134 75 / 0.2);
+    color: var(--color-ink);
+    transition: background-color 200ms;
+  }
+  a.customer-row:hover,
+  a.customer-row:focus-visible {
+    background: rgb(168 134 75 / 0.1);
+  }
+  a.customer-row:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: -2px;
+  }
+  .customer-row > [data-label] {
+    grid-column: 2;
+    font-size: 0.95rem;
+    color: var(--color-umber);
+  }
+  .customer-row > [data-label]::before {
+    content: attr(data-label) ": ";
+  }
+  .customer-chevron {
+    grid-column: 3;
+    grid-row: 1;
+    color: var(--color-umber);
+  }
+  .customer-no {
+    align-self: start;
+    padding-top: 0.15rem;
+    font-size: 0.92rem;
+    letter-spacing: 0.04em;
+    color: var(--color-umber);
+  }
+  .customer-head {
+    display: none;
+  }
+  @media (min-width: 56rem) {
+    .customer-row {
+      grid-template-columns: 4.5rem minmax(0, 1.8fr) 4.5rem 6.5rem 8rem 10.5rem 1.2rem;
+      padding: 0.95rem 1.2rem;
+    }
+    .customer-row > [data-label] {
+      grid-column: auto;
+      font-size: 1rem;
+      color: var(--color-ink);
+    }
+    .customer-row > [data-label]::before {
+      content: none;
+    }
+    .customer-chevron {
+      grid-column: auto;
+      grid-row: auto;
+    }
+    .customer-no {
+      align-self: center;
+      padding-top: 0;
+    }
+    .customer-num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .customer-head {
+      display: grid;
+      border-top: 0;
+      padding-top: 0.75rem;
+      padding-bottom: 0.75rem;
+      font-size: 0.9rem;
+      color: var(--color-umber);
+      background: rgb(168 134 75 / 0.08);
+    }
+  }
+  .past-items {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .past-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4.2rem 5.5rem 2.75rem;
+    gap: 0.6rem;
+    align-items: center;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px dashed rgb(168 134 75 / 0.3);
+  }
+  .past-item > label:first-child {
+    grid-column: 1 / -1;
+  }
+  .past-item-head {
+    display: none;
+  }
+  @media (min-width: 44rem) {
+    .past-item {
+      grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.1fr) 5rem 8rem 2.75rem;
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+    .past-item > label:first-child {
+      grid-column: auto;
+    }
+    .past-item-head {
+      display: grid;
+      font-size: 0.9rem;
+      color: var(--color-umber);
+    }
+  }
   .commission-photo {
     display: block;
     width: 6.5rem;
@@ -1730,6 +1879,160 @@
    Prints shop
    ------------------------------------------------------------------ */
 @layer components {
+  /* ------------------------------------------------------------------
+     Basket
+     ------------------------------------------------------------------ */
+  .basket-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding-inline: 0.15rem;
+  }
+  .basket-count {
+    position: absolute;
+    top: -0.15rem;
+    right: -0.7rem;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 0.3rem;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0;
+    color: #1a120c;
+    background: var(--color-gold-light);
+  }
+  .qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgb(205 178 124 / 0.4);
+    background: rgb(10 7 4 / 0.45);
+  }
+  .qty-stepper button {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    color: var(--color-gold-pale);
+    transition: color 200ms, background-color 200ms;
+  }
+  .qty-stepper button:hover:not(:disabled) {
+    color: var(--color-ivory);
+    background: rgb(205 178 124 / 0.1);
+  }
+  .qty-stepper button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  .qty-stepper output {
+    min-width: 2.2rem;
+    text-align: center;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    color: var(--color-ivory);
+  }
+  .basket-list {
+    border-top: 1px solid rgb(205 178 124 / 0.22);
+  }
+  .basket-row {
+    display: flex;
+    gap: 1.1rem;
+    padding-block: 1.4rem;
+    border-bottom: 1px solid rgb(205 178 124 / 0.22);
+  }
+  .basket-thumb {
+    flex: none;
+    width: 5.25rem;
+    height: 6.5rem;
+    padding: 0.45rem;
+    background: #ece4d2;
+    box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.75);
+  }
+  .basket-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .basket-remove {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    color: var(--color-wall-muted);
+    transition: color 200ms, background-color 200ms;
+  }
+  .basket-remove:hover {
+    color: var(--color-ivory);
+    background: rgb(205 178 124 / 0.12);
+  }
+  .basket-select {
+    width: auto;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.98rem;
+  }
+  .basket-totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.35rem;
+    font-size: 1.02rem;
+    color: rgb(236 227 205 / 0.82);
+  }
+  .basket-totals dd {
+    color: var(--color-ivory);
+  }
+  .basket-totals .basket-grand {
+    margin-top: 0.5rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid rgb(205 178 124 / 0.3);
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    color: var(--color-ivory);
+  }
+  .basket-details {
+    align-self: start;
+    padding: clamp(1.5rem, 4vw, 2.4rem);
+    border: 1px solid rgb(205 178 124 / 0.3);
+    background: rgb(24 16 10 / 0.55);
+    box-shadow:
+      inset 0 0 0 5px rgb(18 12 8 / 0.9),
+      inset 0 0 0 6px rgb(205 178 124 / 0.16);
+  }
+  .cf-input[aria-invalid="true"] {
+    border-color: #c0785e;
+  }
+  .order-table {
+    border-collapse: collapse;
+    font-size: 1rem;
+    color: rgb(236 227 205 / 0.85);
+  }
+  .order-table th {
+    padding: 0.55rem 0.5rem;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 400;
+    font-style: italic;
+    color: var(--color-gold-pale);
+    border-bottom: 1px solid rgb(205 178 124 / 0.4);
+  }
+  .order-table td {
+    padding: 0.65rem 0.5rem;
+    border-bottom: 1px solid rgb(205 178 124 / 0.18);
+    vertical-align: baseline;
+  }
+  .order-table .order-total td {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    color: var(--color-ivory);
+    border-bottom: 0;
+  }
+
   /* ------------------------------------------------------------------
      Commission requests (Purchase page)
      ------------------------------------------------------------------ */

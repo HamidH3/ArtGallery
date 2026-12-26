@@ -54,7 +54,14 @@ export default async function PrintPage({ params }: PageProps<"/purchase/[slug]"
           </Link>
           <h1 className="mt-5 font-display text-[2.5rem] leading-[1.05] font-light text-ivory italic sm:text-[2.9rem]">{art.title}</h1>
           <p className="mt-3 text-[1.02rem] text-wall-text/75">{PAPER}.</p>
-          <PrintPicker slug={art.slug} width={art.width} height={art.height} enabled={isStripeConfigured} />
+          <PrintPicker
+            slug={art.slug}
+            title={art.title}
+            image={publicImageUrl(art.thumbnail_path || art.image_path) || null}
+            width={art.width}
+            height={art.height}
+            enabled={isStripeConfigured}
+          />
         </div>
       </div>
 

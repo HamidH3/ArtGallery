@@ -9,10 +9,23 @@ const supabaseHost = (() => {
   }
 })();
 
+const INVOICE_ASSETS = ["./src/assets/invoice/**/*", "./public/invoice-logo.png"];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // The invoice PDF renderer needs the regular React build, so it is loaded from node_modules
+  // at run time rather than bundled.
+  serverExternalPackages: ["@react-pdf/renderer"],
+  // Invoice fonts and logo, read from disk when an invoice is made. Ship them with every
+  // server function that can make one (webhook, thank-you page, dashboard Orders tab).
+  outputFileTracingIncludes: {
+    "/api/stripe/webhook": INVOICE_ASSETS,
+    "/purchase/thank-you": INVOICE_ASSETS,
+    "/admin/orders": INVOICE_ASSETS,
+    "/admin/orders/*/invoice": INVOICE_ASSETS,
+  },
   experimental: {
     // Commission requests carry up to five reference photos, shrunk in the browser first.
     // Vercel accepts request bodies up to 4.5 MB.

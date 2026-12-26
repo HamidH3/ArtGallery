@@ -400,6 +400,173 @@ export async function discardUploads(paths: { public: string[]; originals: strin
 }
 
 // ---------------------------------------------------------------------------------------------
+//  Print orders
+// ---------------------------------------------------------------------------------------------
+
+/** Emails a paid order's invoice to the customer (again, if it was already sent). */
+export async function resendInvoice(orderId: string): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    const { getOrder, sendInvoiceEmail } = await import("@/lib/shop/orders");
+    const order = await getOrder(orderId);
+    if (!order) throw new Error("Order not found.");
+    if (order.status !== "paid") throw new Error("This order hasn't been paid, so there's no invoice to send.");
+    if (order.source === "manual") throw new Error("This order was recorded by hand, so its invoice isn't emailed from here.");
+    const result = await sendInvoiceEmail(order, { resend: Boolean(order.email_sent_at) });
+    if (result.status === "in-progress") throw new Error("The invoice is being sent right now. Refresh in a minute.");
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export type PastOrderResult = { ok: true; customer: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
+/** Pounds as typed ("12", "12.5", "£1,250.00") to pence, or null if it isn't an amount. */
+function toPence(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : null;
+  if (typeof v !== "string") return null;
+  const t = v.replace(/[£,\s]/g, "");
+  if (!t) return 0;
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  return Math.round(Number(t) * 100);
+}
+
+/**
+ * Records an order that was paid outside the website (before the shop existed, or by bank
+ * transfer), so the customer and their invoice live in the dashboard with everyone else's.
+ * Nothing is emailed. The invoice PDF that was sent can be attached to keep the exact copy.
+ */
+export async function recordPastOrder(form: FormData): Promise<PastOrderResult> {
+  try {
+    await requireAdmin();
+    const { getSecretClient, isSecretKeyConfigured } = await import("@/lib/supabase/secret");
+    if (!isSecretKeyConfigured) throw new Error("Add SUPABASE_SECRET_KEY in Vercel first.");
+    const { normalisePostcode } = await import("@/lib/shop/rules");
+
+    const text = (name: string, max: number) => String(form.get(name) ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+    const errors: Record<string, string> = {};
+
+    const invoiceNumber = text("invoice_number", 40).toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9-/]{1,39}$/.test(invoiceNumber)) errors.invoice_number = "Enter the invoice number, like INV-2026-001.";
+    const date = text("date", 10);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00Z`) : null;
+    if (!day || Number.isNaN(day.getTime()) || day.getTime() > Date.now() + 86_400_000) errors.date = "Pick the date on the invoice.";
+
+    const name = text("name", 100);
+    if (name.length < 2) errors.name = "Enter the customer's name.";
+    const email = text("email", 200).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = "Enter the customer's email address.";
+    const postcodeRaw = text("postcode", 12);
+    const postcode = normalisePostcode(postcodeRaw) ?? postcodeRaw.toUpperCase();
+
+    let rawItems: unknown = [];
+    try {
+      rawItems = JSON.parse(String(form.get("items") ?? "[]"));
+    } catch {
+      rawItems = [];
+    }
+    const items: { title: string; size_label?: string; quantity: number; unit_price: number; amount: number }[] = [];
+    if (Array.isArray(rawItems)) {
+      for (const raw of rawItems.slice(0, 30)) {
+        if (!raw || typeof raw !== "object") continue;
+        const r = raw as Record<string, unknown>;
+        const title = typeof r.title === "string" ? r.title.replace(/\s+/g, " ").trim().slice(0, 140) : "";
+        const size = typeof r.size === "string" ? r.size.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+        const quantity = Math.floor(Number(r.quantity));
+        const unit = toPence(r.unitPrice);
+        if (!title && !size && unit === 0) continue; // an empty row
+        if (!title || !(quantity >= 1 && quantity <= 999) || unit === null) {
+          errors.items = "Each item needs a description, a quantity and a price.";
+          continue;
+        }
+        items.push({ title, ...(size ? { size_label: size } : {}), quantity, unit_price: unit, amount: unit * quantity });
+      }
+    }
+    if (!items.length && !errors.items) errors.items = "Add at least one item.";
+    const delivery = toPence(form.get("delivery"));
+    if (delivery === null) errors.delivery = "Enter the delivery charge in pounds, or 0.";
+
+    const pdf = form.get("pdf");
+    let pdfBytes: Buffer | null = null;
+    if (pdf instanceof File && pdf.size > 0) {
+      if (pdf.size > 4 * 1024 * 1024) errors.pdf = "The PDF must be under 4 MB.";
+      else {
+        pdfBytes = Buffer.from(await pdf.arrayBuffer());
+        if (pdfBytes.subarray(0, 5).toString("latin1") !== "%PDF-") errors.pdf = "That file isn't a PDF.";
+      }
+    }
+
+    if (Object.keys(errors).length) return { ok: false, error: "Some details need checking.", fieldErrors: errors };
+
+    const subtotal = items.reduce((n, i) => n + i.amount, 0);
+    const when = day!.toISOString();
+    const db = getSecretClient();
+    const { data, error } = await db
+      .from("orders")
+      .insert({
+        status: "paid",
+        source: "manual",
+        customer_name: name,
+        email,
+        phone: text("phone", 30) || null,
+        address_line1: text("line1", 120),
+        address_line2: text("line2", 120) || null,
+        city: text("city", 80),
+        postcode,
+        items,
+        subtotal,
+        delivery,
+        total: subtotal + delivery!,
+        invoice_number: invoiceNumber,
+        payment_method: text("payment_method", 60) || null,
+        notes: String(form.get("notes") ?? "").trim().slice(0, 2000) || null,
+        paid_at: when,
+        created_at: when,
+      })
+      .select("id")
+      .single();
+    if (error) {
+      if (/invoice_number/.test(error.message) && /duplicate|unique/i.test(error.message)) {
+        return { ok: false, error: "Some details need checking.", fieldErrors: { invoice_number: "An order with this invoice number is already recorded." } };
+      }
+      if (/source|payment_method|notes/.test(error.message)) {
+        throw new Error("The orders table needs updating. In Supabase, run supabase/migrations/20261226000000_orders.sql again, then try again.");
+      }
+      throw new Error(`Could not save the order: ${error.message}`);
+    }
+
+    if (pdfBytes) {
+      const path = `manual/${data.id}.pdf`;
+      const { error: upload } = await db.storage.from("invoices").upload(path, pdfBytes, { contentType: "application/pdf", upsert: true });
+      if (upload) console.warn("[admin] could not store the invoice PDF:", upload.message);
+      else await db.from("orders").update({ invoice_path: path }).eq("id", data.id);
+    }
+    return { ok: true, customer: email };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Deletes an order that was recorded by hand (website orders can't be deleted). */
+export async function deletePastOrder(orderId: string): Promise<ActionResult> {
+  try {
+    await requireAdmin();
+    if (!UUID.test(orderId)) throw new Error("Unknown order.");
+    const { getSecretClient } = await import("@/lib/supabase/secret");
+    const db = getSecretClient();
+    const { data, error } = await db.from("orders").delete().eq("id", orderId).eq("source", "manual").select("invoice_path");
+    if (error) throw new Error(`Could not delete: ${error.message}`);
+    if (!data?.length) throw new Error("Only orders you recorded by hand can be deleted.");
+    const path = (data[0] as { invoice_path: string | null }).invoice_path;
+    if (path) await db.storage.from("invoices").remove([path]);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 //  Commission requests
 // ---------------------------------------------------------------------------------------------
 
