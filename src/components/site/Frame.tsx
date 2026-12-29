@@ -12,15 +12,17 @@ interface FrameProps {
   style?: CSSProperties;
   /** Override the stored image (used by the dashboard's live preview). */
   srcOverride?: string;
+  /** Show this stored copy instead of the gallery copy (the viewing room shows the watermarked one). */
+  imageUrl?: string;
 }
 
 /**
  * A painting in its frame. The picture box always takes the image's own proportions,
  * so the work is never cropped or stretched; the frame is built around it in CSS.
  */
-export function Frame({ art, sizes, preload, className = "", style, srcOverride }: FrameProps) {
+export function Frame({ art, sizes, preload, className = "", style, srcOverride, imageUrl }: FrameProps) {
   const frame = resolveFrame(art);
-  const src = srcOverride ?? publicImageUrl(art.image_path);
+  const src = srcOverride ?? imageUrl ?? publicImageUrl(art.image_path);
   const isEmpty = art.placeholder || !src;
 
   return (
@@ -28,7 +30,7 @@ export function Frame({ art, sizes, preload, className = "", style, srcOverride 
       <div className="frame-body">
         <div className="frame-liner">
           <div
-            className="frame-picture"
+            className="frame-picture protected-picture"
             style={{
               aspectRatio: `${art.width} / ${art.height}`,
               backgroundColor: art.dominant_color ?? undefined,

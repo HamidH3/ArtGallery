@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { Frame } from "@/components/site/Frame";
 import { PAPER } from "@/content/prints";
 import { getArtworks } from "@/lib/data";
@@ -33,7 +34,19 @@ export async function generateMetadata({ params }: PageProps<"/purchase/[slug]">
   };
 }
 
-export default async function PrintPage({ params }: PageProps<"/purchase/[slug]">) {
+/**
+ * The address is read inside a Suspense boundary, so the page can be rebuilt after a painting is
+ * edited (reading it at the top level made print pages fail until the next deploy).
+ */
+export default function PrintPage({ params }: PageProps<"/purchase/[slug]">) {
+  return (
+    <Suspense fallback={<div className="min-h-svh" />}>
+      <Print params={params} />
+    </Suspense>
+  );
+}
+
+async function Print({ params }: { params: PageProps<"/purchase/[slug]">["params"] }) {
   const { slug } = await params;
   const art = (await forSale()).find((w) => w.slug === slug);
   if (!art) notFound();

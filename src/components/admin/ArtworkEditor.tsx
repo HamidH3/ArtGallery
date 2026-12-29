@@ -173,12 +173,18 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
         uploaded.originals.push(originalPath);
 
         setPhase({ step: "working", message: "Step 3 of 4: uploading the gallery copies…" });
-        const displayPath = await withTimeout(
-          uploadPublic(`${id}/${s}-display.${extensionFor(d.display.type)}`, d.display),
+        const galleryPath = await withTimeout(
+          uploadPublic(`${id}/${s}-gallery.${extensionFor(d.gallery.type)}`, d.gallery),
           120_000,
           "Uploading the gallery copy",
         );
-        uploaded.public.push(displayPath);
+        uploaded.public.push(galleryPath);
+        const closeupPath = await withTimeout(
+          uploadPublic(`${id}/${s}-closeup.${extensionFor(d.closeup.type)}`, d.closeup),
+          120_000,
+          "Uploading the watermarked close-up",
+        );
+        uploaded.public.push(closeupPath);
         const thumbPath = await withTimeout(
           uploadPublic(`${id}/${s}-thumb.${extensionFor(d.thumb.type)}`, d.thumb),
           60_000,
@@ -187,7 +193,8 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
         uploaded.public.push(thumbPath);
 
         image = {
-          image_path: displayPath,
+          image_path: galleryPath,
+          closeup_path: closeupPath,
           thumbnail_path: thumbPath,
           original_path: originalPath,
           width: d.width,

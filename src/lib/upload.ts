@@ -1,12 +1,16 @@
 "use client";
 
-import { BUCKET_ORIGINALS, BUCKET_PUBLIC, DISPLAY_LONG_EDGE, MAX_UPLOAD_BYTES, THUMB_LONG_EDGE } from "./config";
+import { BUCKET_ORIGINALS, BUCKET_PUBLIC, DISPLAY_LONG_EDGE, GALLERY_LONG_EDGE, MAX_UPLOAD_BYTES, THUMB_LONG_EDGE } from "./config";
 import { getBrowserClient } from "./supabase/client";
+import { drawWatermark, loadWatermarkFonts } from "./watermark";
 
 export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/heic", "image/heif"];
 
 export interface Derivatives {
-  display: Blob;
+  /** Clean copy for the gallery walls. */
+  gallery: Blob;
+  /** Watermarked copy for the viewing room and close-up. */
+  closeup: Blob;
   thumb: Blob;
   blurDataUrl: string;
   dominantColor: string;
@@ -31,7 +35,7 @@ export function validateImage(file: File): string | null {
   return null;
 }
 
-async function decode(file: Blob): Promise<ImageBitmap> {
+export async function decode(file: Blob): Promise<ImageBitmap> {
   try {
     // Respects the camera's EXIF orientation.
     return await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -48,15 +52,25 @@ export async function makeDerivatives(file: File): Promise<Derivatives> {
   const bitmap = await decode(file);
   try {
     const { width, height } = bitmap;
-    const display = await encode(resize(bitmap, DISPLAY_LONG_EDGE), 0.9);
+    const { gallery, closeup } = await protectedCopies(bitmap);
     const thumb = await encode(resize(bitmap, THUMB_LONG_EDGE), 0.84);
     const tiny = resize(bitmap, 24);
     const blurDataUrl = tiny.toDataURL("image/jpeg", 0.6);
     const dominantColor = averageColour(tiny);
-    return { display, thumb, blurDataUrl, dominantColor, width, height };
+    return { gallery, closeup, thumb, blurDataUrl, dominantColor, width, height };
   } finally {
     bitmap.close();
   }
+}
+
+/** The clean gallery copy and the watermarked close-up copy of a painting. */
+export async function protectedCopies(bitmap: ImageBitmap): Promise<{ gallery: Blob; closeup: Blob }> {
+  const fonts = await loadWatermarkFonts();
+  const gallery = await encode(resize(bitmap, GALLERY_LONG_EDGE), 0.9);
+  const big = resize(bitmap, DISPLAY_LONG_EDGE);
+  drawWatermark(big, fonts);
+  const closeup = await encode(big, 0.88);
+  return { gallery, closeup };
 }
 
 /** Downscale in halving steps for a clean, sharp result (single large reductions alias badly). */

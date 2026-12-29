@@ -236,3 +236,23 @@ Invoices and commission emails are sent in one of two ways (both set in Vercel a
   `commissions@hhartgallery.website` (change with `RESEND_FROM`), with replies going to Gmail.
 
 With both set, Gmail is used and Resend takes over if Gmail ever refuses a message.
+
+## Watermarks and image protection
+
+Each painting is stored three ways:
+
+- **Gallery copy** (`image_path`, long edge 1400px, no watermark): what hangs on the walls, the
+  painting pages and the print pages. Sharp on screen, too small to print from.
+- **Close-up copy** (`closeup_path`, long edge 2560px): the same painting with "HH Fine Art" and
+  hhartgallery.website written diagonally across it in the gallery's handwriting (Italianno),
+  repeated so it can't be cropped out. Shown once a visitor clicks a painting, and in the close-up.
+  The mark is drawn into the pixels (`src/lib/watermark.ts`), so it can't be hidden from the page.
+- **Original** (`original_path`): the untouched upload, in the private bucket. Only you can open it.
+
+Both web copies are made in the browser when a painting is added. Paintings hung before this
+existed are converted from the dashboard: **The collection → Add watermarks** (after running
+`supabase/migrations/20261229000000_watermarks.sql`). That also deletes their old full-size clean copy.
+
+Right-click "Save image", dragging and the long-press save menu on phones are turned off on
+paintings (`PictureGuard`). That only slows casual copying; anything shown on a screen can still be
+screenshotted, which is why the large copy carries the watermark.

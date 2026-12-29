@@ -8,6 +8,11 @@ export function publicImageUrl(path: string | null | undefined): string {
   return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_PUBLIC}/${path}`;
 }
 
+/** What a visitor sees after clicking a painting: the watermarked copy when there is one. */
+export function closeUpImageUrl(art: Pick<Artwork, "image_path" | "closeup_path">): string {
+  return publicImageUrl(art.closeup_path || art.image_path);
+}
+
 const PAPER_MEDIA = /(pencil|graphite|charcoal|ink|watercolou?r|gouache|pastel|chalk|drawing|on paper|etching|print)/i;
 
 /** Oils and acrylics hang in gilt; works on paper get a walnut frame and ivory mount. */

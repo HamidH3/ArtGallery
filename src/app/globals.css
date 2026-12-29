@@ -1357,6 +1357,15 @@
       color: var(--color-umber);
     }
   }
+  /* Paintings: no long-press "Save image" on phones, no selecting or dragging them out. */
+  .protected-picture,
+  .protected-picture img,
+  .closer-view img {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
   .commission-photo {
     display: block;
     width: 6.5rem;

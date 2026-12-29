@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { framedAspect } from "@/lib/hang";
-import { displaySize, publicImageUrl } from "@/lib/images";
+import { closeUpImageUrl, displaySize } from "@/lib/images";
 import type { Artwork } from "@/lib/types";
 import { Frame } from "./Frame";
 
@@ -93,7 +93,7 @@ export function ViewingRoom({ works, index, onIndexChange, onClose }: ViewingRoo
       const n = works[(index + d + works.length) % works.length];
       if (n && !n.placeholder && n.image_path) {
         const img = new window.Image();
-        img.src = publicImageUrl(n.image_path);
+        img.src = closeUpImageUrl(n);
       }
     }
   }, [index, works]);
@@ -126,7 +126,7 @@ export function ViewingRoom({ works, index, onIndexChange, onClose }: ViewingRoo
             aria-label="Look closer"
             disabled={art.placeholder}
           >
-            <Frame art={art} sizes="(min-width: 640px) 80vw, 96vw" preload />
+            <Frame art={art} imageUrl={closeUpImageUrl(art)} sizes="(min-width: 640px) 80vw, 96vw" preload />
           </button>
         </div>
         {closer && !art.placeholder ? <CloserView art={art} onExit={() => setCloser(false)} /> : null}
@@ -218,17 +218,18 @@ function CloserView({ art, onExit }: { art: Artwork; onExit: () => void }) {
         else onExit();
       }}
       onPointerLeave={() => (drag.current = null)}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <div className="grid min-h-full min-w-full place-items-center p-[6vmin]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={publicImageUrl(art.image_path)}
+          src={closeUpImageUrl(art)}
           alt={art.alt_text || art.title}
           width={natural.width}
           height={natural.height}
           draggable={false}
           decoding="async"
-          className="max-w-none select-none"
+          className="protected-picture max-w-none select-none"
           style={{ width: `${width}px`, height: "auto" }}
         />
       </div>

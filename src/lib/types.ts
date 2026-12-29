@@ -23,7 +23,10 @@ export interface Artwork {
   medium: string | null;
   dimensions: string | null;
   alt_text: string | null;
+  /** Clean gallery copy (long edge GALLERY_LONG_EDGE). */
   image_path: string;
+  /** Watermarked close-up copy (long edge DISPLAY_LONG_EDGE). Missing until the painting is protected. */
+  closeup_path?: string | null;
   thumbnail_path: string | null;
   original_path: string | null;
   width: number;

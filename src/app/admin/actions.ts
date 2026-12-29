@@ -32,6 +32,9 @@ function explainDbError(message: string, prefix: string) {
   if (message.includes("frame_style")) {
     return "The new frames aren't set up in the database yet. In Supabase, open the SQL Editor and run supabase/migrations/20261218000000_carved_frames.sql, then try again.";
   }
+  if (message.includes("closeup_path")) {
+    return "Watermarks aren't set up in the database yet. In Supabase, open the SQL Editor and run supabase/migrations/20261229000000_watermarks.sql, then try again.";
+  }
   if (message.includes("print_available")) {
     return "Prints aren't set up in the database yet. In Supabase, open the SQL Editor and run supabase/migrations/20261117000000_prints.sql, then try again.";
   }
@@ -88,6 +91,7 @@ export interface ArtworkInput {
   /** Present only when a new image was uploaded. */
   image?: {
     image_path: string;
+    closeup_path: string;
     thumbnail_path: string;
     original_path: string | null;
     width: number;
@@ -125,11 +129,11 @@ export async function saveArtwork(input: ArtworkInput): Promise<ActionResult<{ i
       print_available: Boolean(input.print_available),
     };
 
-    let previous: { image_path: string; thumbnail_path: string | null; original_path: string | null; slug: string } | null = null;
+    let previous: { image_path: string; closeup_path?: string | null; thumbnail_path: string | null; original_path: string | null; slug: string } | null = null;
     if (!input.isNew) {
       const { data } = await supabase
         .from("artworks")
-        .select("image_path, thumbnail_path, original_path, slug")
+        .select("*")
         .eq("id", input.id)
         .maybeSingle();
       if (!data) throw new Error("This painting no longer exists. It may have been deleted.");
@@ -139,12 +143,14 @@ export async function saveArtwork(input: ArtworkInput): Promise<ActionResult<{ i
     if (input.image) {
       const img = input.image;
       const image_path = safePath(img.image_path);
+      const closeup_path = safePath(img.closeup_path);
       const thumbnail_path = safePath(img.thumbnail_path);
       const original_path = img.original_path ? safePath(img.original_path) : null;
-      if (!image_path || !thumbnail_path || (img.original_path && !original_path)) throw new Error("The uploaded image paths are invalid.");
+      if (!image_path || !closeup_path || !thumbnail_path || (img.original_path && !original_path)) throw new Error("The uploaded image paths are invalid.");
       if (!(img.width > 0 && img.height > 0)) throw new Error("Could not read the image dimensions.");
       Object.assign(row, {
         image_path,
+        closeup_path,
         thumbnail_path,
         original_path,
         width: Math.round(img.width),
@@ -181,7 +187,9 @@ export async function saveArtwork(input: ArtworkInput): Promise<ActionResult<{ i
       // Remove the files the new image replaced.
       if (input.image && previous) {
         await removeFiles(supabase, {
-          public: [previous.image_path, previous.thumbnail_path].filter((p): p is string => !!p && p !== row.image_path && p !== row.thumbnail_path),
+          public: [previous.image_path, previous.closeup_path, previous.thumbnail_path].filter(
+            (p): p is string => !!p && p !== row.image_path && p !== row.closeup_path && p !== row.thumbnail_path,
+          ),
           originals: previous.original_path && previous.original_path !== row.original_path ? [previous.original_path] : [],
         });
       }
@@ -200,7 +208,7 @@ export async function deleteArtwork(id: string): Promise<ActionResult> {
     if (!UUID.test(id)) throw new Error("That artwork reference isn't valid.");
     const { data: art } = await supabase
       .from("artworks")
-      .select("image_path, thumbnail_path, original_path")
+      .select("*")
       .eq("id", id)
       .maybeSingle();
     const { error } = await supabase.from("artworks").delete().eq("id", id);
@@ -210,10 +218,41 @@ export async function deleteArtwork(id: string): Promise<ActionResult> {
     await removeFolder(supabase, BUCKET_ORIGINALS, id);
     if (art) {
       await removeFiles(supabase, {
-        public: [art.image_path, art.thumbnail_path].filter((p): p is string => !!p),
+        public: [art.image_path, art.closeup_path, art.thumbnail_path].filter((p): p is string => !!p),
         originals: art.original_path ? [art.original_path] : [],
       });
     }
+    updateTag(GALLERY_TAG);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Swaps a painting already on the walls over to the protected copies made in the browser: a clean
+ * gallery copy and a watermarked close-up. The old full-size clean copy is then deleted, so the
+ * only unmarked full-size image left is the private original.
+ */
+export async function protectArtwork(id: string, paths: { image_path: string; closeup_path: string }): Promise<ActionResult> {
+  try {
+    const supabase = await requireAdmin();
+    if (!UUID.test(id)) throw new Error("That artwork reference isn't valid.");
+    const image_path = safePath(paths.image_path);
+    const closeup_path = safePath(paths.closeup_path);
+    if (!image_path?.startsWith(`${id}/`) || !closeup_path?.startsWith(`${id}/`)) throw new Error("The uploaded image paths are invalid.");
+
+    const { data: previous } = await supabase.from("artworks").select("*").eq("id", id).maybeSingle();
+    if (!previous) throw new Error("This painting no longer exists. It may have been deleted.");
+    const { error } = await supabase.from("artworks").update({ image_path, closeup_path }).eq("id", id);
+    if (error) throw new Error(explainDbError(error.message, "Could not save the watermarked copies"));
+
+    await removeFiles(supabase, {
+      public: [previous.image_path, previous.closeup_path].filter(
+        (p): p is string => !!p && p !== image_path && p !== closeup_path && p !== previous.thumbnail_path && !p.startsWith("/"),
+      ),
+      originals: [],
+    });
     updateTag(GALLERY_TAG);
     return { ok: true };
   } catch (e) {

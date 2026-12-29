@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { Frame } from "@/components/site/Frame";
 import { getArtworkBySlug, getArtworks } from "@/lib/data";
 import { framedAspect } from "@/lib/hang";
@@ -26,8 +27,19 @@ export async function generateMetadata({ params }: PageProps<"/works/[slug]">): 
   };
 }
 
-/** A painting's own page, for shared links: just the painting, with a way back. */
-export default async function WorkPage({ params }: PageProps<"/works/[slug]">) {
+/**
+ * A painting's own page, for shared links: just the painting, with a way back. The address is read
+ * inside a Suspense boundary so the page can be rebuilt after a painting is edited.
+ */
+export default function WorkPage({ params }: PageProps<"/works/[slug]">) {
+  return (
+    <Suspense fallback={<div className="min-h-svh" />}>
+      <Work params={params} />
+    </Suspense>
+  );
+}
+
+async function Work({ params }: { params: PageProps<"/works/[slug]">["params"] }) {
   const { slug } = await params;
   const works = (await getArtworks()).filter((w) => !w.placeholder);
   const index = works.findIndex((w) => w.slug === slug);

@@ -11,7 +11,19 @@ import { BasketButton } from "./BasketButton";
  * Over the dark entrance hall it is transparent; once the visitor walks in it settles onto parchment.
  */
 export function SiteNav({ name }: { name: string }) {
-  const pathname = usePathname();
+  return <NavBar name={name} pathname={usePathname()} />;
+}
+
+/**
+ * The same bar before the address is known. When a page is rebuilt after a painting is edited,
+ * Next.js renders the shared layout without the address first; reading it there (outside a
+ * Suspense boundary) made painting and print pages fail until the next deploy.
+ */
+export function SiteNavFallback({ name }: { name: string }) {
+  return <NavBar name={name} pathname="" />;
+}
+
+function NavBar({ name, pathname }: { name: string; pathname: string }) {
   const onHome = pathname === "/";
   const onWork = pathname.startsWith("/works/");
   const [pastHero, setPastHero] = useState(false);

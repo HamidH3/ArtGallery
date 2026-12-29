@@ -37,6 +37,12 @@ export const BUCKET_PUBLIC = "artworks"; // optimised display copies, thumbnails
 export const BUCKET_ORIGINALS = "artwork-originals"; // untouched originals, admins only
 
 /** Image derivative sizes, measured on the long edge. */
+/** The close-up copy, shown after a painting is clicked. Always carries the watermark. */
 export const DISPLAY_LONG_EDGE = 2560;
+/**
+ * The clean copy hung in the gallery: sharp on screen, but too small to print from or pass off
+ * as an original. The only full-size copy without a watermark is the private original.
+ */
+export const GALLERY_LONG_EDGE = 1400;
 export const THUMB_LONG_EDGE = 960;
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
