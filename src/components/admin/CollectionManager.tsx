@@ -181,6 +181,7 @@ function Row({
         </Link>
         <p className="truncate text-[0.95rem] text-umber">
           {[art.year, art.medium, art.dimensions].filter(Boolean).join(", ") || "No details yet"}
+          {art.closeup_path ? <span className="text-walnut"> · Watermarked</span> : null}
         </p>
       </div>
 

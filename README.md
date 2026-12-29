@@ -239,20 +239,22 @@ With both set, Gmail is used and Resend takes over if Gmail ever refuses a messa
 
 ## Watermarks and image protection
 
-Each painting is stored three ways:
+Each painting has a **Watermark** switch on its edit page (on by default for new paintings). The
+collection list marks watermarked paintings.
 
-- **Gallery copy** (`image_path`, long edge 1400px, no watermark): what hangs on the walls, the
-  painting pages and the print pages. Sharp on screen, too small to print from.
-- **Close-up copy** (`closeup_path`, long edge 2560px): the same painting with "HH Fine Art" and
-  hhartgallery.website written diagonally across it in the gallery's handwriting (Italianno),
-  repeated so it can't be cropped out. Shown once a visitor clicks a painting, and in the close-up.
-  The mark is drawn into the pixels (`src/lib/watermark.ts`), so it can't be hidden from the page.
+- **Watermark on:** the walls show a clean copy limited to 1400px (`image_path`), sharp on screen
+  but too small to print from. Once a visitor clicks the painting, the viewing room and close-up
+  show a 2560px copy (`closeup_path`) with "HH Fine Art" and hhartgallery.website written faintly
+  and diagonally across it in the gallery's handwriting (Italianno), repeated so it can't be
+  cropped out. The mark is drawn into the pixels (`src/lib/watermark.ts`), so it can't be hidden
+  from the page.
+- **Watermark off:** one full-size clean copy (`image_path`, 2560px) is used everywhere, and
+  `closeup_path` is empty.
 - **Original** (`original_path`): the untouched upload, in the private bucket. Only you can open it.
 
-Both web copies are made in the browser when a painting is added. Paintings hung before this
-existed are converted from the dashboard: **The collection → Add watermarks** (after running
-`supabase/migrations/20261229000000_watermarks.sql`). That also deletes their old full-size clean copy.
+Switching the watermark on or off remakes the web copies in the browser from the original and
+deletes the old ones. Needs `supabase/migrations/20261229000000_watermarks.sql` run once.
 
-Right-click "Save image", dragging and the long-press save menu on phones are turned off on
+Right-click "Save image", dragging and the long-press save menu on phones are turned off on all
 paintings (`PictureGuard`). That only slows casual copying; anything shown on a screen can still be
-screenshotted, which is why the large copy carries the watermark.
+screenshotted.

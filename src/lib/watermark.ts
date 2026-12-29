@@ -34,8 +34,8 @@ export function drawWatermark(canvas: HTMLCanvasElement, fonts: { script: string
   const { width: w, height: h } = canvas;
 
   // Sized from the picture, so a small sketch and a large canvas carry the same mark.
-  const size = Math.max(28, Math.round(Math.sqrt(w * h) * 0.085));
-  const sub = Math.max(10, Math.round(size * 0.24));
+  const size = Math.max(22, Math.round(Math.sqrt(w * h) * 0.05));
+  const sub = Math.max(9, Math.round(size * 0.26));
   const scriptFont = `${size}px ${fonts.script}`;
   const subFont = `600 ${sub}px ${fonts.serif}`;
 
@@ -45,8 +45,8 @@ export function drawWatermark(canvas: HTMLCanvasElement, fonts: { script: string
   ctx.font = subFont;
   const subWidth = ctx.measureText(WATERMARK_SUBTEXT.split("").join(" ")).width;
   const cell = Math.max(textWidth, subWidth);
-  const stepX = cell * 1.55;
-  const stepY = size * 1.9;
+  const stepX = cell * 2;
+  const stepY = size * 3.4;
 
   // Rotate around the centre and cover the whole diagonal, so no corner is left unmarked.
   ctx.translate(w / 2, h / 2);
@@ -62,10 +62,10 @@ export function drawWatermark(canvas: HTMLCanvasElement, fonts: { script: string
     for (let x = -reach - offset; x <= reach; x += stepX) {
       // A soft dark edge under a light fill reads on pale skies and dark backgrounds alike.
       ctx.font = scriptFont;
-      ctx.lineWidth = size * 0.045;
-      ctx.strokeStyle = "rgba(20, 14, 8, 0.2)";
+      ctx.lineWidth = size * 0.04;
+      ctx.strokeStyle = "rgba(20, 14, 8, 0.1)";
       ctx.strokeText(WATERMARK_TEXT, x, y);
-      ctx.fillStyle = "rgba(255, 250, 238, 0.34)";
+      ctx.fillStyle = "rgba(255, 250, 238, 0.2)";
       ctx.fillText(WATERMARK_TEXT, x, y);
 
       ctx.font = subFont;

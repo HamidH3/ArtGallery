@@ -4,12 +4,25 @@ import { ImageUp, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { type ArtworkInput, deleteArtwork, discardUploads, saveArtwork } from "@/app/admin/actions";
+import { type ArtworkInput, deleteArtwork, discardUploads, protectArtwork, removeWatermark, saveArtwork } from "@/app/admin/actions";
 import { Frame } from "@/components/site/Frame";
 import { framedAspect } from "@/lib/hang";
 import { resolveFrame } from "@/lib/images";
 import type { Artwork, FrameStyle } from "@/lib/types";
-import { ACCEPTED_TYPES, extensionFor, makeDerivatives, readDimensions, stamp, uploadOriginal, uploadPublic, validateImage, withTimeout } from "@/lib/upload";
+import {
+  ACCEPTED_TYPES,
+  extensionFor,
+  makeDerivatives,
+  cleanFullCopy,
+  openPaintingSource,
+  protectedCopies,
+  readDimensions,
+  stamp,
+  uploadOriginal,
+  uploadPublic,
+  validateImage,
+  withTimeout,
+} from "@/lib/upload";
 import { Button, Field, Notice, Select, TextArea, TextInput, Toggle } from "./ui";
 
 const MEDIA = [
@@ -77,6 +90,8 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
   const featured = artwork?.is_featured ?? false;
   const [published, setPublished] = useState(artwork?.is_published ?? true);
   const [forSale, setForSale] = useState(artwork?.print_available ?? false);
+  // New paintings are watermarked unless you switch it off; existing ones keep what they have.
+  const [watermark, setWatermark] = useState(artwork ? Boolean(artwork.closeup_path) : true);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [titleError, setTitleError] = useState<string | null>(null);
@@ -91,7 +106,11 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
   }, [picked]);
 
   // Warn before leaving with unsaved work.
-  const dirty = Boolean(picked) || (artwork ? title !== artwork.title || description !== (artwork.description ?? "") : title.length > 0);
+  const dirty =
+    Boolean(picked) ||
+    (artwork
+      ? title !== artwork.title || description !== (artwork.description ?? "") || watermark !== Boolean(artwork.closeup_path)
+      : title.length > 0);
   useEffect(() => {
     if (!dirty || busy) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -159,7 +178,7 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
       let image: ArtworkInput["image"];
       if (picked) {
         setPhase({ step: "working", message: "Step 1 of 4: preparing the web copies…" });
-        const d = await withTimeout(makeDerivatives(picked.file), 90_000, "Preparing the web copies");
+        const d = await withTimeout(makeDerivatives(picked.file, { watermark }), 90_000, "Preparing the web copies");
         const s = stamp();
 
         const mb = (picked.file.size / 1048576).toFixed(1);
@@ -179,12 +198,15 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
           "Uploading the gallery copy",
         );
         uploaded.public.push(galleryPath);
-        const closeupPath = await withTimeout(
-          uploadPublic(`${id}/${s}-closeup.${extensionFor(d.closeup.type)}`, d.closeup),
-          120_000,
-          "Uploading the watermarked close-up",
-        );
-        uploaded.public.push(closeupPath);
+        let closeupPath: string | null = null;
+        if (d.closeup) {
+          closeupPath = await withTimeout(
+            uploadPublic(`${id}/${s}-closeup.${extensionFor(d.closeup.type)}`, d.closeup),
+            120_000,
+            "Uploading the watermarked close-up",
+          );
+          uploaded.public.push(closeupPath);
+        }
         const thumbPath = await withTimeout(
           uploadPublic(`${id}/${s}-thumb.${extensionFor(d.thumb.type)}`, d.thumb),
           60_000,
@@ -202,6 +224,58 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
           blur_data_url: d.blurDataUrl,
           dominant_color: d.dominantColor,
         };
+      }
+
+      // Watermark switched on or off for a painting that keeps its current photograph.
+      if (artwork && !picked && watermark !== Boolean(artwork.closeup_path)) {
+        if (watermark) {
+          setPhase({ step: "working", message: "Adding the watermark…" });
+          const bitmap = await withTimeout(openPaintingSource(artwork), 120_000, "Downloading the painting");
+          let copies: { gallery: Blob; closeup: Blob };
+          try {
+            copies = await withTimeout(protectedCopies(bitmap), 90_000, "Adding the watermark");
+          } finally {
+            bitmap.close();
+          }
+          const s = stamp();
+          const galleryPath = await withTimeout(
+            uploadPublic(`${id}/${s}-gallery.${extensionFor(copies.gallery.type)}`, copies.gallery),
+            120_000,
+            "Uploading the gallery copy",
+          );
+          uploaded.public.push(galleryPath);
+          const closeupPath = await withTimeout(
+            uploadPublic(`${id}/${s}-closeup.${extensionFor(copies.closeup.type)}`, copies.closeup),
+            120_000,
+            "Uploading the watermarked close-up",
+          );
+          uploaded.public.push(closeupPath);
+          const res = await protectArtwork(id, { image_path: galleryPath, closeup_path: closeupPath });
+          if (!res.ok) throw new Error(res.error);
+          uploaded.public.length = 0; // now in use
+        } else {
+          setPhase({ step: "working", message: "Removing the watermark…" });
+          // Give the close-up its full detail back, made from the private original when there is one.
+          let imagePath: string | null = null;
+          if (artwork.original_path) {
+            const bitmap = await withTimeout(openPaintingSource(artwork), 120_000, "Downloading the painting");
+            let full: Blob;
+            try {
+              full = await withTimeout(cleanFullCopy(bitmap), 90_000, "Preparing the copy");
+            } finally {
+              bitmap.close();
+            }
+            imagePath = await withTimeout(
+              uploadPublic(`${id}/${stamp()}-display.${extensionFor(full.type)}`, full),
+              120_000,
+              "Uploading the copy",
+            );
+            uploaded.public.push(imagePath);
+          }
+          const res = await removeWatermark(id, imagePath ? { image_path: imagePath } : undefined);
+          if (!res.ok) throw new Error(res.error);
+          uploaded.public.length = 0; // now in use
+        }
       }
 
       setPhase({ step: "working", message: isNew ? "Step 4 of 4: hanging the painting…" : "Saving changes…" });
@@ -236,12 +310,14 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
         setAltText("");
         setPublished(true);
         setForSale(false);
+        setWatermark(true);
         idRef.current = null;
         setPhase({ step: "saved", message: `“${name}” is now on the wall.`, slug: res.data?.slug });
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         setPicked(null);
         setPhase({ step: "saved", message: "Changes saved.", slug: res.data?.slug });
+        router.refresh();
       }
     } catch (err) {
       if (uploaded.public.length || uploaded.originals.length) void discardUploads(uploaded);
@@ -347,6 +423,12 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
             onChange={setForSale}
             label="Sell prints"
             description="List it on the Purchase page in all three print sizes. Only for paintings whose design is your own."
+          />
+          <Toggle
+            checked={watermark}
+            onChange={setWatermark}
+            label="Watermark"
+            description="When a visitor clicks the painting, it shows “HH Fine Art” across it. The gallery wall always shows it clean."
           />
         </div>
 

@@ -91,7 +91,8 @@ export interface ArtworkInput {
   /** Present only when a new image was uploaded. */
   image?: {
     image_path: string;
-    closeup_path: string;
+    /** The watermarked copy, or null when the painting isn't watermarked. */
+    closeup_path: string | null;
     thumbnail_path: string;
     original_path: string | null;
     width: number;
@@ -143,10 +144,12 @@ export async function saveArtwork(input: ArtworkInput): Promise<ActionResult<{ i
     if (input.image) {
       const img = input.image;
       const image_path = safePath(img.image_path);
-      const closeup_path = safePath(img.closeup_path);
+      const closeup_path = img.closeup_path ? safePath(img.closeup_path) : null;
       const thumbnail_path = safePath(img.thumbnail_path);
       const original_path = img.original_path ? safePath(img.original_path) : null;
-      if (!image_path || !closeup_path || !thumbnail_path || (img.original_path && !original_path)) throw new Error("The uploaded image paths are invalid.");
+      if (!image_path || !thumbnail_path || (img.closeup_path && !closeup_path) || (img.original_path && !original_path)) {
+        throw new Error("The uploaded image paths are invalid.");
+      }
       if (!(img.width > 0 && img.height > 0)) throw new Error("Could not read the image dimensions.");
       Object.assign(row, {
         image_path,
@@ -230,9 +233,9 @@ export async function deleteArtwork(id: string): Promise<ActionResult> {
 }
 
 /**
- * Swaps a painting already on the walls over to the protected copies made in the browser: a clean
- * gallery copy and a watermarked close-up. The old full-size clean copy is then deleted, so the
- * only unmarked full-size image left is the private original.
+ * Turns the watermark on for a painting already on the walls, using copies made in the browser: a
+ * clean gallery copy and a watermarked close-up. The old full-size clean copy is then deleted, so
+ * the only unmarked full-size image left is the private original.
  */
 export async function protectArtwork(id: string, paths: { image_path: string; closeup_path: string }): Promise<ActionResult> {
   try {
@@ -253,6 +256,36 @@ export async function protectArtwork(id: string, paths: { image_path: string; cl
       ),
       originals: [],
     });
+    updateTag(GALLERY_TAG);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Takes the watermark off a painting. With `image_path` (a full-size clean copy made in the
+ * browser from the original) the walls and the close-up both show that; without it, the close-up
+ * shows the existing gallery copy.
+ */
+export async function removeWatermark(id: string, paths?: { image_path: string }): Promise<ActionResult> {
+  try {
+    const supabase = await requireAdmin();
+    if (!UUID.test(id)) throw new Error("That artwork reference isn't valid.");
+    const image_path = paths ? safePath(paths.image_path) : null;
+    if (paths && !image_path?.startsWith(`${id}/`)) throw new Error("The uploaded image paths are invalid.");
+    const { data: previous } = await supabase.from("artworks").select("*").eq("id", id).maybeSingle();
+    if (!previous) throw new Error("This painting no longer exists. It may have been deleted.");
+    if (!previous.closeup_path) return { ok: true };
+    const { error } = await supabase
+      .from("artworks")
+      .update(image_path ? { closeup_path: null, image_path } : { closeup_path: null })
+      .eq("id", id);
+    if (error) throw new Error(explainDbError(error.message, "Could not remove the watermark"));
+    const old = [previous.closeup_path, image_path ? previous.image_path : null].filter(
+      (p): p is string => !!p && p !== image_path && p !== previous.thumbnail_path && !p.startsWith("/"),
+    );
+    if (old.length) await removeFiles(supabase, { public: old, originals: [] });
     updateTag(GALLERY_TAG);
     return { ok: true };
   } catch (e) {

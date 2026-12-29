@@ -2,15 +2,19 @@
 
 import { BUCKET_ORIGINALS, BUCKET_PUBLIC, DISPLAY_LONG_EDGE, GALLERY_LONG_EDGE, MAX_UPLOAD_BYTES, THUMB_LONG_EDGE } from "./config";
 import { getBrowserClient } from "./supabase/client";
+import { publicImageUrl } from "./images";
 import { drawWatermark, loadWatermarkFonts } from "./watermark";
 
 export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/heic", "image/heif"];
 
 export interface Derivatives {
-  /** Clean copy for the gallery walls. */
+  /**
+   * Clean copy for the gallery walls. Watermarked paintings get a smaller one (GALLERY_LONG_EDGE);
+   * without a watermark it is full size (DISPLAY_LONG_EDGE) and is also what the close-up shows.
+   */
   gallery: Blob;
-  /** Watermarked copy for the viewing room and close-up. */
-  closeup: Blob;
+  /** Watermarked copy for the viewing room and close-up, or null when the painting isn't watermarked. */
+  closeup: Blob | null;
   thumb: Blob;
   blurDataUrl: string;
   dominantColor: string;
@@ -48,11 +52,11 @@ export async function decode(file: Blob): Promise<ImageBitmap> {
  * Makes the web copies of a painting in the browser, so large photographs never pass through
  * a server function. The original file itself is uploaded untouched.
  */
-export async function makeDerivatives(file: File): Promise<Derivatives> {
+export async function makeDerivatives(file: File, { watermark }: { watermark: boolean }): Promise<Derivatives> {
   const bitmap = await decode(file);
   try {
     const { width, height } = bitmap;
-    const { gallery, closeup } = await protectedCopies(bitmap);
+    const { gallery, closeup } = watermark ? await protectedCopies(bitmap) : { gallery: await cleanFullCopy(bitmap), closeup: null };
     const thumb = await encode(resize(bitmap, THUMB_LONG_EDGE), 0.84);
     const tiny = resize(bitmap, 24);
     const blurDataUrl = tiny.toDataURL("image/jpeg", 0.6);
@@ -71,6 +75,11 @@ export async function protectedCopies(bitmap: ImageBitmap): Promise<{ gallery: B
   drawWatermark(big, fonts);
   const closeup = await encode(big, 0.88);
   return { gallery, closeup };
+}
+
+/** A full-size copy without a watermark, for paintings that aren't watermarked. */
+export async function cleanFullCopy(bitmap: ImageBitmap): Promise<Blob> {
+  return encode(resize(bitmap, DISPLAY_LONG_EDGE), 0.9);
 }
 
 /** Downscale in halving steps for a clean, sharp result (single large reductions alias badly). */
@@ -241,4 +250,24 @@ export async function prepareReferencePhoto(file: File, longEdge: number, maxByt
   } finally {
     bitmap.close();
   }
+}
+
+/**
+ * Opens the best copy of a painting that's already on the walls: the private original, or the
+ * current web copy when the original is missing or the browser can't read it (HEIC from iPhones).
+ */
+export async function openPaintingSource(art: { title: string; image_path: string; original_path: string | null }): Promise<ImageBitmap> {
+  if (art.original_path) {
+    const { data } = await getBrowserClient().storage.from(BUCKET_ORIGINALS).download(art.original_path);
+    if (data) {
+      try {
+        return await decode(data);
+      } catch {
+        /* use the web copy below */
+      }
+    }
+  }
+  const res = await fetch(publicImageUrl(art.image_path), { cache: "no-store" });
+  if (!res.ok) throw new Error(`Couldn't download "${art.title}".`);
+  return decode(await res.blob());
 }
