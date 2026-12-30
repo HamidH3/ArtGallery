@@ -662,6 +662,119 @@ export async function updateCommission(id: string, change: { status?: string; no
   }
 }
 
+export type AddCommissionResult = { ok: true; ref: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
+/**
+ * A commission that came in somewhere other than the website (TikTok, in person, …), added by
+ * hand so it sits in the Commissions tab with a reference number like the rest. Nothing is emailed.
+ */
+export async function addCommission(form: FormData): Promise<AddCommissionResult> {
+  try {
+    await requireAdmin();
+    const { getSecretClient, isSecretKeyConfigured } = await import("@/lib/supabase/secret");
+    if (!isSecretKeyConfigured) throw new Error("Add SUPABASE_SECRET_KEY in Vercel first.");
+    const { newCommissionRef, sniffImage } = await import("@/lib/commission-ref");
+    const { COMMISSION_SOURCES, MAX_COMMISSION_PHOTOS, MAX_COMMISSION_PHOTO_BYTES } = await import("@/content/commissions");
+
+    const text = (name: string, max: number) => String(form.get(name) ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+    const errors: Record<string, string> = {};
+
+    const name = text("name", 100);
+    if (!name) errors.name = "Enter their name.";
+    const source = text("source", 20);
+    if (!COMMISSION_SOURCES.some((x) => x.value === source)) errors.source = "Choose where they got in touch.";
+    const contact = text("contact", 120);
+    const email = text("email", 200).toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = "That email address doesn't look right.";
+    const message = String(form.get("message") ?? "").trim().slice(0, 4000);
+    if (message.length < 3) errors.message = "Write what they'd like painted.";
+    const status = text("status", 20) || "new";
+    if (!COMMISSION_STATUS_VALUES.includes(status)) errors.status = "Choose a status.";
+    const date = text("date", 10);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00:00Z`) : null;
+    if (!day || Number.isNaN(day.getTime()) || day.getTime() > Date.now() + 86_400_000) errors.date = "Pick the date they got in touch.";
+    const notes = String(form.get("notes") ?? "").trim().slice(0, 4000) || null;
+
+    const files = form.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+    const photos: { content: Buffer; type: string; ext: string }[] = [];
+    if (files.length > MAX_COMMISSION_PHOTOS) errors.photos = `Add at most ${MAX_COMMISSION_PHOTOS} photos.`;
+    else {
+      for (const f of files) {
+        if (f.size > MAX_COMMISSION_PHOTO_BYTES * 1.5) {
+          errors.photos = "One of the photos is too large.";
+          break;
+        }
+        const content = Buffer.from(await f.arrayBuffer());
+        const kind = sniffImage(content);
+        if (!kind) {
+          errors.photos = "Photos need to be JPEG, PNG or WebP images.";
+          break;
+        }
+        photos.push({ content, ...kind });
+      }
+    }
+    if (Object.keys(errors).length) return { ok: false, error: "Some details need checking.", fieldErrors: errors };
+
+    const db = getSecretClient();
+    let ref = "";
+    for (let attempt = 0; attempt < 4 && !ref; attempt++) {
+      const candidate = newCommissionRef();
+      const { error } = await db.from("commissions").insert({
+        ref: candidate,
+        name,
+        email: email || null,
+        message,
+        status,
+        notes,
+        source,
+        contact: contact || null,
+        email_sent: false,
+        created_at: day!.toISOString(),
+      });
+      if (!error) ref = candidate;
+      else if (error.code !== "23505") {
+        if (/source|contact|email/.test(error.message) && /column|null value|violates/i.test(error.message)) {
+          throw new Error(
+            "The commissions table needs updating. In Supabase, run supabase/migrations/20261230000000_commission_sources.sql, then try again.",
+          );
+        }
+        throw new Error(`Could not save the commission: ${error.message}`);
+      }
+    }
+    if (!ref) throw new Error("Could not make a reference number. Please try again.");
+
+    const paths: string[] = [];
+    for (const [i, p] of photos.entries()) {
+      const path = `${ref}/${i + 1}.${p.ext}`;
+      const { error } = await db.storage.from("commission-photos").upload(path, p.content, { contentType: p.type, upsert: false });
+      if (error) console.warn("[admin] commission photo upload failed:", error.message);
+      else paths.push(path);
+    }
+    if (paths.length) await db.from("commissions").update({ photo_paths: paths }).eq("ref", ref);
+    return { ok: true, ref };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Deletes a commission and its reference photos. */
+export async function deleteCommission(id: string): Promise<ActionResult> {
+  try {
+    const supabase = await requireAdmin();
+    if (!UUID.test(id)) throw new Error("Unknown request.");
+    const { data, error } = await supabase.from("commissions").delete().eq("id", id).select("photo_paths");
+    if (error) throw new Error(`Could not delete: ${error.message}`);
+    const photos = ((data?.[0] as { photo_paths?: string[] } | undefined)?.photo_paths ?? []).filter(Boolean);
+    if (photos.length) {
+      const { error: rm } = await supabase.storage.from("commission-photos").remove(photos);
+      if (rm) console.warn("[admin] could not remove commission photos:", rm.message);
+    }
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 //  Storage helpers
 // ---------------------------------------------------------------------------------------------

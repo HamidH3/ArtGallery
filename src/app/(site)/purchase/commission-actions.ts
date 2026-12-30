@@ -1,9 +1,10 @@
 "use server";
 
-import { createHash, randomInt } from "node:crypto";
+import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { COMMISSIONS_EMAIL, MAX_COMMISSION_PHOTO_BYTES, MAX_COMMISSION_PHOTOS } from "@/content/commissions";
 import { TIKTOK_HANDLE } from "@/content/about";
+import { newCommissionRef, sniffImage } from "@/lib/commission-ref";
 import { isMailConfigured, sendMail } from "@/lib/mail";
 import { getSecretClient, isSecretKeyConfigured } from "@/lib/supabase/secret";
 
@@ -11,23 +12,7 @@ export type CommissionResult = { ok: true; ref: string; copied: boolean } | { ok
 
 const PER_VISITOR_PER_HOUR = 3;
 const ALL_VISITORS_PER_HOUR = 40;
-const REF_LETTERS = "ACDEFGHJKMNPQRTUVWXY34679"; // no 0/O, 1/I/L, 2/Z, 5/S, 8/B
-
-function newRef() {
-  const now = new Date();
-  const yymm = `${String(now.getUTCFullYear()).slice(2)}${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
-  let tail = "";
-  for (let i = 0; i < 4; i++) tail += REF_LETTERS[randomInt(REF_LETTERS.length)];
-  return `HH-${yymm}-${tail}`;
-}
-
-/** What kind of image the bytes really are (the browser's label can't be trusted). */
-function sniffImage(b: Buffer): { type: string; ext: string } | null {
-  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { type: "image/jpeg", ext: "jpg" };
-  if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { type: "image/png", ext: "png" };
-  if (b.length > 12 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP") return { type: "image/webp", ext: "webp" };
-  return null;
-}
+const newRef = newCommissionRef;
 
 function field(form: FormData, name: string, max: number) {
   const v = form.get(name);

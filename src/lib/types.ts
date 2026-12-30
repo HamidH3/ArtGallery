@@ -90,9 +90,14 @@ export interface Commission {
   id: string;
   ref: string;
   name: string;
-  email: string;
+  /** Empty for commissions you add yourself when they didn't give an email address. */
+  email: string | null;
   message: string;
   photo_paths: string[];
+  /** "website" for the Purchase page form, otherwise where you said it came from (TikTok, …). */
+  source?: string;
+  /** Their TikTok @handle, phone number or similar, for commissions you add yourself. */
+  contact?: string | null;
   status: "new" | "replied" | "in-progress" | "done" | "declined";
   notes: string | null;
   email_sent: boolean;

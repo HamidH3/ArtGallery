@@ -9,6 +9,15 @@ export const MAX_COMMISSION_PHOTOS = 5;
 export const MAX_COMMISSION_PHOTO_BYTES = 800_000;
 export const COMMISSION_PHOTO_LONG_EDGE = 1600;
 
+/** Where a commission came from. The website form sets "website"; the others are for ones you add. */
+export const COMMISSION_SOURCES = [
+  { value: "tiktok", label: "TikTok" },
+  { value: "instagram", label: "Instagram" },
+  { value: "in-person", label: "In person" },
+  { value: "email", label: "Email" },
+  { value: "other", label: "Somewhere else" },
+] as const;
+
 export const COMMISSION_STATUSES = [
   { value: "new", label: "New" },
   { value: "replied", label: "Replied" },

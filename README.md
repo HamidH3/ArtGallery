@@ -258,3 +258,12 @@ deletes the old ones. Needs `supabase/migrations/20261229000000_watermarks.sql` 
 Right-click "Save image", dragging and the long-press save menu on phones are turned off on all
 paintings (`PictureGuard`). That only slows casual copying; anything shown on a screen can still be
 screenshotted.
+
+## Commissions from TikTok and elsewhere
+
+**Commissions → Add a commission** records a request that didn't come through the website: their
+name, where they got in touch (TikTok, Instagram, in person, email or elsewhere), their @username
+or other contact, an optional email, what they'd like, the date, status, notes and up to five
+reference photos. It gets a reference number like website requests (`HH-YYMM-XXXX`) and nothing is
+emailed. TikTok and Instagram usernames link to their profile. Any commission can be deleted from
+its card. Needs `supabase/migrations/20261230000000_commission_sources.sql` run once.

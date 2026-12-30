@@ -1,12 +1,26 @@
 "use client";
 
-import { Mail, Search } from "lucide-react";
+import { AtSign, Mail, Search, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { updateCommission } from "@/app/admin/actions";
-import { COMMISSION_STATUSES } from "@/content/commissions";
+import { deleteCommission, updateCommission } from "@/app/admin/actions";
+import { COMMISSION_SOURCES, COMMISSION_STATUSES } from "@/content/commissions";
 import type { Commission } from "@/lib/types";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const dayFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
+
+const isWebsite = (c: Commission) => !c.source || c.source === "website";
+const sourceLabel = (c: Commission) => (isWebsite(c) ? "Website" : (COMMISSION_SOURCES.find((s) => s.value === c.source)?.label ?? "Added by you"));
+
+/** A link to their profile when the contact is a TikTok or Instagram @username. */
+function profileLink(c: Commission) {
+  const handle = c.contact?.trim().replace(/^@/, "");
+  if (!handle || !/^[A-Za-z0-9._]{1,40}$/.test(handle)) return null;
+  if (c.source === "tiktok") return `https://www.tiktok.com/@${handle}`;
+  if (c.source === "instagram") return `https://www.instagram.com/${handle}/`;
+  return null;
+}
 
 /** Every commission request, searchable by reference number, name or email. */
 export function CommissionList({ commissions }: { commissions: Commission[] }) {
@@ -19,14 +33,14 @@ export function CommissionList({ commissions }: { commissions: Commission[] }) {
       if (filter === "open" && (c.status === "done" || c.status === "declined")) return false;
       if (filter !== "open" && filter !== "all" && c.status !== filter) return false;
       if (!q) return true;
-      return [c.ref, c.name, c.email, c.message].some((v) => v.toLowerCase().includes(q));
+      return [c.ref, c.name, c.email ?? "", c.contact ?? "", c.message, sourceLabel(c)].some((v) => v.toLowerCase().includes(q));
     });
   }, [commissions, query, filter]);
 
   if (!commissions.length) {
     return (
       <p className="font-display text-[1.35rem] italic text-umber">
-        No commission requests yet. They&rsquo;ll appear here as soon as someone sends one from the Purchase page.
+        No commissions yet. Requests sent from the Purchase page appear here, and you can add ones that came in on TikTok or elsewhere.
       </p>
     );
   }
@@ -37,9 +51,9 @@ export function CommissionList({ commissions }: { commissions: Commission[] }) {
     <div>
       <div className="mb-7 flex flex-wrap items-center gap-4">
         <label className="relative min-w-[16rem] flex-1">
-          <span className="sr-only">Search by reference, name or email</span>
+          <span className="sr-only">Search by reference, name, email or username</span>
           <Search size={16} strokeWidth={1.6} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-umber" aria-hidden />
-          <input className="admin-input pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by reference (HH-…), name or email" />
+          <input className="admin-input pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by reference (HH-…), name, email or username" />
         </label>
         <label className="flex items-center gap-2 text-[0.98rem] text-umber">
           Show
@@ -69,6 +83,8 @@ export function CommissionList({ commissions }: { commissions: Commission[] }) {
 }
 
 function CommissionCard({ commission: c }: { commission: Commission }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
   const [status, setStatus] = useState(c.status);
   const [notes, setNotes] = useState(c.notes ?? "");
   const [savedNotes, setSavedNotes] = useState(c.notes ?? "");
@@ -84,14 +100,28 @@ function CommissionCard({ commission: c }: { commission: Commission }) {
     });
   }
 
-  const reply = `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(`Your commission request ${c.ref}`)}`;
+  function remove() {
+    setMessage(null);
+    startTransition(async () => {
+      const res = await deleteCommission(c.id);
+      if (res.ok) router.refresh();
+      else setMessage(res.error);
+      setConfirming(false);
+    });
+  }
+
+  const reply = c.email ? `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(`Your commission ${c.ref}`)}` : null;
+  const profile = profileLink(c);
 
   return (
     <li className="commission-card" data-status={status}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="font-display text-[1.6rem] leading-none tracking-[0.05em] text-ink">{c.ref}</p>
-          <p className="mt-2 text-[0.95rem] text-umber">{dateFormat.format(new Date(c.created_at))}</p>
+          <p className="mt-2 text-[0.95rem] text-umber">
+            {isWebsite(c) ? dateFormat.format(new Date(c.created_at)) : dayFormat.format(new Date(c.created_at))}
+            <span className="order-pill">{sourceLabel(c)}</span>
+          </p>
         </div>
         <label className="flex items-center gap-2 text-[0.95rem] text-umber">
           Status
@@ -114,12 +144,29 @@ function CommissionCard({ commission: c }: { commission: Commission }) {
         </label>
       </div>
 
-      <p className="mt-5 text-[1.08rem] text-ink">
-        {c.name}{" "}
-        <a href={reply} className="ml-1 inline-flex items-center gap-1.5 text-[0.98rem] text-umber underline decoration-gold/50 underline-offset-4 hover:text-ink">
-          <Mail size={14} strokeWidth={1.6} aria-hidden />
-          {c.email}
-        </a>
+      <p className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[1.08rem] text-ink">
+        <span>{c.name}</span>
+        {reply ? (
+          <a href={reply} className="inline-flex items-center gap-1.5 text-[0.98rem] text-umber underline decoration-gold/50 underline-offset-4 hover:text-ink">
+            <Mail size={14} strokeWidth={1.6} aria-hidden />
+            {c.email}
+          </a>
+        ) : null}
+        {c.contact ? (
+          profile ? (
+            <a
+              href={profile}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-[0.98rem] text-umber underline decoration-gold/50 underline-offset-4 hover:text-ink"
+            >
+              <AtSign size={14} strokeWidth={1.6} aria-hidden />
+              {c.contact.replace(/^@/, "")}
+            </a>
+          ) : (
+            <span className="text-[0.98rem] text-umber">{c.contact}</span>
+          )
+        ) : null}
       </p>
       <p className="mt-3 text-[1.02rem] leading-relaxed whitespace-pre-wrap text-ink/90">{c.message}</p>
 
@@ -154,7 +201,26 @@ function CommissionCard({ commission: c }: { commission: Commission }) {
             </button>
           ) : null}
           {message ? <span className="text-[0.95rem] text-umber">{message}</span> : null}
-          {!c.email_sent ? <span className="text-[0.92rem] text-umber">This one wasn&rsquo;t emailed to you (email wasn&rsquo;t set up when it arrived).</span> : null}
+          {!c.email_sent && isWebsite(c) ? (
+            <span className="text-[0.92rem] text-umber">This one wasn&rsquo;t emailed to you (email wasn&rsquo;t set up when it arrived).</span>
+          ) : null}
+          <span className="ml-auto flex items-center gap-3">
+            {confirming ? (
+              <>
+                <span className="text-[0.95rem] text-ink">Delete {c.ref}?</span>
+                <button type="button" className="admin-button admin-button-danger" onClick={remove} disabled={pending}>
+                  {pending ? "Deleting…" : "Delete"}
+                </button>
+                <button type="button" className="admin-button admin-button-quiet" onClick={() => setConfirming(false)} disabled={pending}>
+                  Keep it
+                </button>
+              </>
+            ) : (
+              <button type="button" className="admin-button admin-button-quiet inline-flex items-center gap-2" onClick={() => setConfirming(true)}>
+                <Trash2 size={15} strokeWidth={1.6} aria-hidden /> Delete
+              </button>
+            )}
+          </span>
         </div>
       </div>
     </li>
