@@ -5,7 +5,8 @@ import { BUCKET_ORIGINALS, BUCKET_PUBLIC } from "@/lib/config";
 import { GALLERY_TAG } from "@/lib/data";
 import { slugify } from "@/lib/format";
 import { requireAdmin } from "@/lib/supabase/server";
-import type { AboutSectionKind, FrameStyle, SiteSettings } from "@/lib/types";
+import { MAX_EXTRA_PICTURES } from "@/lib/slot";
+import type { AboutSectionKind, Artwork, ArtworkPicture, FrameStyle, SiteSettings } from "@/lib/types";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -32,6 +33,9 @@ function explainDbError(message: string, prefix: string) {
   if (message.includes("frame_style")) {
     return "The new frames aren't set up in the database yet. In Supabase, open the SQL Editor and run supabase/migrations/20261218000000_carved_frames.sql, then try again.";
   }
+  if (message.includes("extra_images") || message.includes("hover_image")) {
+    return "Extra pictures aren't set up in the database yet. In Supabase, open the SQL Editor and run supabase/migrations/20270102000000_picture_slots.sql, then try again.";
+  }
   if (message.includes("closeup_path")) {
     return "Watermarks aren't set up in the database yet. In Supabase, open the SQL Editor and run supabase/migrations/20261229000000_watermarks.sql, then try again.";
   }
@@ -41,16 +45,22 @@ function explainDbError(message: string, prefix: string) {
   return `${prefix}: ${message}`;
 }
 
+/** Columns added by later migrations. */
+const OPTIONAL_COLUMNS = ["print_available", "extra_images", "hover_image"];
+
 /**
- * Before the prints migration is run, saving still works for paintings that aren't for sale:
- * drop the missing column and let the caller retry.
+ * Writes a painting's row. Before a migration is run, saving still works for paintings that don't
+ * use its column: a missing column with nothing to store in it is dropped and the write retried.
  */
-function withoutPrintColumn(message: string, row: Record<string, unknown>) {
-  if (message.includes("print_available") && !row.print_available) {
-    delete row.print_available;
-    return true;
+async function writeRow(row: Record<string, unknown>, write: () => PromiseLike<{ error: { message: string } | null }>) {
+  for (;;) {
+    const { error } = await write();
+    if (!error) return null;
+    const missing = OPTIONAL_COLUMNS.find((c) => c in row && error.message.includes(c));
+    const value = missing ? row[missing] : undefined;
+    if (!missing || (Array.isArray(value) ? value.length : value)) return error;
+    delete row[missing];
   }
-  return false;
 }
 
 function fail(error: unknown): { ok: false; error: string } {
@@ -69,6 +79,42 @@ function text(v: unknown, max: number): string | null {
 function safePath(v: unknown): string | null {
   if (typeof v !== "string" || !v) return null;
   return /^(?:[0-9a-f-]{36}|about)\/[A-Za-z0-9._-]{1,160}$/.test(v) ? v : null;
+}
+
+/** Checks one extra picture sent by the editor and keeps only the fields we store. */
+function cleanPicture(id: string, p: ArtworkPicture): ArtworkPicture {
+  const own = (v: unknown) => {
+    const path = safePath(v);
+    return path?.startsWith(`${id}/`) ? path : null;
+  };
+  const image_path = own(p?.image_path);
+  const closeup_path = p?.closeup_path ? own(p.closeup_path) : null;
+  const thumbnail_path = own(p?.thumbnail_path);
+  const original_path = p?.original_path ? own(p.original_path) : null;
+  if (!UUID.test(p?.id) || !image_path || !thumbnail_path || (p.closeup_path && !closeup_path) || (p.original_path && !original_path)) {
+    throw new Error("One of the extra pictures is invalid. Remove it and add it again.");
+  }
+  if (!(p.width > 0 && p.height > 0)) throw new Error("Could not read the size of one of the extra pictures.");
+  return {
+    id: p.id,
+    image_path,
+    closeup_path,
+    thumbnail_path,
+    original_path,
+    width: Math.round(p.width),
+    height: Math.round(p.height),
+    blur_data_url: typeof p.blur_data_url === "string" && p.blur_data_url.length < 6000 ? p.blur_data_url : null,
+    dominant_color: typeof p.dominant_color === "string" && /^#[0-9a-f]{6}$/i.test(p.dominant_color) ? p.dominant_color : null,
+  };
+}
+
+/** Every stored file belonging to a set of extra pictures. */
+function pictureFiles(pictures: (ArtworkPicture | null | undefined)[]) {
+  const list = pictures.filter((p): p is ArtworkPicture => !!p);
+  return {
+    public: list.flatMap((p) => [p.image_path, p.closeup_path, p.thumbnail_path]).filter((p): p is string => !!p),
+    originals: list.flatMap((p) => (p.original_path ? [p.original_path] : [])),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -100,6 +146,9 @@ export interface ArtworkInput {
     blur_data_url: string | null;
     dominant_color: string | null;
   };
+  /** The other pictures in the frame, in order, and the "show when hovered" one: always the full set. */
+  extra_images: ArtworkPicture[];
+  hover_image: ArtworkPicture | null;
 }
 
 export async function saveArtwork(input: ArtworkInput): Promise<ActionResult<{ id: string; slug: string }>> {
@@ -130,7 +179,15 @@ export async function saveArtwork(input: ArtworkInput): Promise<ActionResult<{ i
       print_available: Boolean(input.print_available),
     };
 
-    let previous: { image_path: string; closeup_path?: string | null; thumbnail_path: string | null; original_path: string | null; slug: string } | null = null;
+    if (!Array.isArray(input.extra_images) || input.extra_images.length > MAX_EXTRA_PICTURES) {
+      throw new Error(`One frame holds up to ${MAX_EXTRA_PICTURES + 1} pictures.`);
+    }
+    const extraImages = input.extra_images.map((p) => cleanPicture(input.id, p));
+    const hoverImage = input.hover_image ? cleanPicture(input.id, input.hover_image) : null;
+    row.extra_images = extraImages;
+    row.hover_image = hoverImage;
+
+    let previous: Artwork | null = null;
     if (!input.isNew) {
       const { data } = await supabase
         .from("artworks")
@@ -180,12 +237,10 @@ export async function saveArtwork(input: ArtworkInput): Promise<ActionResult<{ i
       // New works hang at the start of the walk; reorder them from the collection page.
       const { data: first } = await supabase.from("artworks").select("display_order").order("display_order").limit(1).maybeSingle();
       row.display_order = (first?.display_order ?? 1) - 1;
-      let { error } = await supabase.from("artworks").insert({ id: input.id, ...row });
-      if (error && withoutPrintColumn(error.message, row)) ({ error } = await supabase.from("artworks").insert({ id: input.id, ...row }));
+      const error = await writeRow(row, () => supabase.from("artworks").insert({ id: input.id, ...row }));
       if (error) throw new Error(explainDbError(error.message, "Could not save the painting"));
     } else {
-      let { error } = await supabase.from("artworks").update(row).eq("id", input.id);
-      if (error && withoutPrintColumn(error.message, row)) ({ error } = await supabase.from("artworks").update(row).eq("id", input.id));
+      const error = await writeRow(row, () => supabase.from("artworks").update(row).eq("id", input.id));
       if (error) throw new Error(explainDbError(error.message, "Could not save the changes"));
       // Remove the files the new image replaced.
       if (input.image && previous) {
@@ -194,6 +249,15 @@ export async function saveArtwork(input: ArtworkInput): Promise<ActionResult<{ i
             (p): p is string => !!p && p !== row.image_path && p !== row.closeup_path && p !== row.thumbnail_path,
           ),
           originals: previous.original_path && previous.original_path !== row.original_path ? [previous.original_path] : [],
+        });
+      }
+      // And the files of extra pictures that were taken out or remade.
+      if (previous) {
+        const before = pictureFiles([...(previous.extra_images ?? []), previous.hover_image]);
+        const now = pictureFiles([...extraImages, hoverImage]);
+        await removeFiles(supabase, {
+          public: before.public.filter((p) => !now.public.includes(p)),
+          originals: before.originals.filter((p) => !now.originals.includes(p)),
         });
       }
     }

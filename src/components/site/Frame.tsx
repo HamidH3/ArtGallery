@@ -14,13 +14,15 @@ interface FrameProps {
   srcOverride?: string;
   /** Show this stored copy instead of the gallery copy (the viewing room shows the watermarked one). */
   imageUrl?: string;
+  /** Called once the picture has arrived (client components only). */
+  onLoad?: () => void;
 }
 
 /**
  * A painting in its frame. The picture box always takes the image's own proportions,
  * so the work is never cropped or stretched; the frame is built around it in CSS.
  */
-export function Frame({ art, sizes, preload, className = "", style, srcOverride, imageUrl }: FrameProps) {
+export function Frame({ art, sizes, preload, className = "", style, srcOverride, imageUrl, onLoad }: FrameProps) {
   const frame = resolveFrame(art);
   const src = srcOverride ?? imageUrl ?? publicImageUrl(art.image_path);
   const isEmpty = art.placeholder || !src;
@@ -41,7 +43,7 @@ export function Frame({ art, sizes, preload, className = "", style, srcOverride,
             ) : srcOverride ? (
               // Local object URL in the dashboard preview: no optimisation needed.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={srcOverride} alt="" className="absolute inset-0 h-full w-full object-contain" />
+              <img src={srcOverride} alt="" onLoad={onLoad} className="absolute inset-0 h-full w-full object-contain" />
             ) : (
               <Image
                 src={src}
@@ -54,6 +56,7 @@ export function Frame({ art, sizes, preload, className = "", style, srcOverride,
                 blurDataURL={art.blur_data_url ?? undefined}
                 className="object-contain"
                 draggable={false}
+                onLoad={onLoad}
               />
             )}
           </div>

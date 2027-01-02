@@ -1483,6 +1483,65 @@
   .admin-dropzone[data-filled] {
     padding-block: 1.5rem;
   }
+  /* Extra pictures in a painting's frame */
+  .admin-pictures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .admin-picture {
+    width: 7.5rem;
+    border: 1px solid rgb(106 86 67 / 0.25);
+    background: rgb(250 246 236 / 0.5);
+  }
+  .admin-picture img {
+    display: block;
+    width: 100%;
+    height: 6.5rem;
+    padding: 0.35rem;
+    object-fit: contain;
+  }
+  .admin-picture-tools {
+    display: flex;
+    justify-content: space-evenly;
+    border-top: 1px solid rgb(106 86 67 / 0.2);
+  }
+  .admin-picture-tools button {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    height: 2rem;
+    color: var(--color-umber);
+    cursor: pointer;
+  }
+  .admin-picture-tools button:hover:not(:disabled) {
+    color: var(--color-ink);
+    background: rgb(168 134 75 / 0.14);
+  }
+  .admin-picture-tools button:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .admin-picture-add {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 7.5rem;
+    height: calc(8.5rem + 3px);
+    font-size: 0.95rem;
+    color: var(--color-umber);
+    cursor: pointer;
+    border: 1.5px dashed rgb(168 134 75 / 0.7);
+    background: rgb(250 246 236 / 0.55);
+    transition: background-color 250ms, border-color 250ms;
+  }
+  .admin-picture-add:hover:not(:disabled),
+  .admin-picture-add[data-over] {
+    background: rgb(168 134 75 / 0.14);
+    border-color: var(--color-gold);
+  }
   .admin-choice {
     display: flex;
     align-items: center;
@@ -2143,6 +2202,132 @@
     color: #f1d3c4;
     border-left: 3px solid #b5583a;
     background: rgb(120 40 20 / 0.25);
+  }
+
+  /* One place on the wall, holding one picture or several that take turns (PaintingSlot.tsx).
+     All pictures share one grid cell, bottoms level, so the slot is as tall as its tallest. */
+  .painting-slot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+  .slot-stage {
+    --fade: 1400ms;
+    isolation: isolate;
+    display: grid;
+    width: 100%;
+  }
+  .slot-stage[data-pace="quick"] {
+    --fade: 550ms;
+  }
+  .slot-stage[data-many] {
+    touch-action: pan-y pinch-zoom;
+  }
+  .slot-layer {
+    grid-area: 1 / 1;
+    place-self: end center;
+    display: block;
+    width: 100%;
+    z-index: 0;
+    opacity: 0;
+    transition: opacity var(--fade) var(--ease-gallery);
+  }
+  .slot-layer[data-same-shape] {
+    transition: opacity 200ms linear var(--fade);
+  }
+  .slot-layer[data-shown] {
+    z-index: 1;
+    opacity: 1;
+    transition: opacity var(--fade) var(--ease-gallery);
+  }
+
+  /* Arrows and dots under the title. Out of the flow, so titles in a row stay level. */
+  .slot-controls {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    padding-top: 0.25rem;
+    transform: translateX(-50%);
+  }
+  .slot-dot {
+    position: relative;
+    flex: none;
+    width: 1.25rem;
+    height: 1.75rem;
+    cursor: pointer;
+  }
+  .slot-dot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    border: 1px solid #d6b874;
+    opacity: 0.6;
+    transition: opacity 300ms, background-color 300ms, transform 300ms var(--ease-gallery);
+  }
+  .slot-dot:hover::before {
+    opacity: 1;
+  }
+  .slot-dot[aria-current]::before {
+    opacity: 1;
+    background: #d6b874;
+    transform: scale(1.25);
+  }
+  .slot-arrow {
+    display: none;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 1.75rem;
+    color: #d6b874;
+    opacity: 0.7;
+    cursor: pointer;
+    transition: opacity 300ms;
+  }
+  .slot-arrow:hover,
+  .slot-arrow:focus-visible {
+    opacity: 1;
+  }
+  /* Narrow screens swipe instead: there is only room for the dots. */
+  @media (min-width: 48rem) {
+    .slot-arrow {
+      display: grid;
+    }
+  }
+
+  /* The viewing room's row of small pictures, for paintings that have several */
+  .viewing-strip {
+    position: absolute;
+    z-index: 5;
+    bottom: 0.85rem;
+    left: 50%;
+    display: flex;
+    gap: 0.5rem;
+    max-width: 100%;
+    transform: translateX(-50%);
+  }
+  .viewing-strip button {
+    position: relative;
+    flex: none;
+    width: clamp(1.9rem, 8.5vw, 2.6rem);
+    height: clamp(1.9rem, 8.5vw, 2.6rem);
+    overflow: hidden;
+    cursor: pointer;
+    opacity: 0.55;
+    box-shadow: 0 0 0 1px rgb(205 178 124 / 0.35);
+    transition: opacity 300ms, box-shadow 300ms;
+  }
+  .viewing-strip button:hover,
+  .viewing-strip button[aria-current] {
+    opacity: 1;
+    box-shadow: 0 0 0 1.5px #d6b874;
   }
 
   /* "Prints available" mark beside a painting's name in the gallery */

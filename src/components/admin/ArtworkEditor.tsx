@@ -5,10 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type ArtworkInput, deleteArtwork, discardUploads, protectArtwork, removeWatermark, saveArtwork } from "@/app/admin/actions";
-import { Frame } from "@/components/site/Frame";
-import { framedAspect } from "@/lib/hang";
+import { PaintingSlot } from "@/components/site/PaintingSlot";
 import { resolveFrame } from "@/lib/images";
-import type { Artwork, FrameStyle } from "@/lib/types";
+import type { Artwork, ArtworkPicture, FrameStyle } from "@/lib/types";
 import {
   ACCEPTED_TYPES,
   extensionFor,
@@ -23,6 +22,7 @@ import {
   validateImage,
   withTimeout,
 } from "@/lib/upload";
+import { PictureSlots, type SlotPicture, storedPicture } from "./PictureSlots";
 import { Button, Field, Notice, Select, TextArea, TextInput, Toggle } from "./ui";
 
 const MEDIA = [
@@ -93,6 +93,8 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
   // New paintings are watermarked unless you switch it off; existing ones keep what they have.
   const [watermark, setWatermark] = useState(artwork ? Boolean(artwork.closeup_path) : true);
   const [picked, setPicked] = useState<Picked | null>(null);
+  const [extras, setExtras] = useState<SlotPicture[]>(() => (artwork?.extra_images ?? []).map(storedPicture));
+  const [hover, setHover] = useState<SlotPicture | null>(() => (artwork?.hover_image ? storedPicture(artwork.hover_image) : null));
   const [fileError, setFileError] = useState<string | null>(null);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: "idle" });
@@ -105,9 +107,21 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
     if (picked) URL.revokeObjectURL(picked.url);
   }, [picked]);
 
+  // Let go of preview images that are no longer in the frame, and all of them on leaving.
+  const previewUrls = useRef(new Set<string>());
+  useEffect(() => {
+    const inUse = new Set([...extras, hover].flatMap((p) => (p?.url ? [p.url] : [])));
+    for (const url of previewUrls.current) if (!inUse.has(url)) URL.revokeObjectURL(url);
+    previewUrls.current = inUse;
+  }, [extras, hover]);
+  useEffect(() => () => previewUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
+
   // Warn before leaving with unsaved work.
+  const pictureIds = (list: { id: string }[] | undefined, over: { id: string } | null | undefined) =>
+    [...(list ?? []).map((p) => p.id), "hover", over?.id ?? ""].join();
   const dirty =
     Boolean(picked) ||
+    pictureIds(extras, hover) !== pictureIds(artwork?.extra_images, artwork?.hover_image) ||
     (artwork
       ? title !== artwork.title || description !== (artwork.description ?? "") || watermark !== Boolean(artwork.closeup_path)
       : title.length > 0);
@@ -156,12 +170,19 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
     placeholder: !picked && !artwork,
     blur_data_url: null,
     dominant_color: null,
+    extra_images: extras.map(previewPicture),
+    hover_image: hover ? previewPicture(hover) : null,
     thumbnail_path: artwork?.thumbnail_path ?? null,
     original_path: artwork?.original_path ?? null,
     display_order: 0,
     created_at: "",
     updated_at: "",
   };
+
+  // Photographs chosen but not uploaded yet are previewed straight from this device.
+  const overrides: Record<string, string> = {};
+  if (picked) overrides[previewArt.id] = picked.url;
+  for (const p of [...extras, hover]) if (p?.url) overrides[`${previewArt.id}:${p.id}`] = p.url;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -177,104 +198,41 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
     try {
       let image: ArtworkInput["image"];
       if (picked) {
-        setPhase({ step: "working", message: "Step 1 of 4: preparing the web copies…" });
-        const d = await withTimeout(makeDerivatives(picked.file, { watermark }), 90_000, "Preparing the web copies");
-        const s = stamp();
-
-        const mb = (picked.file.size / 1048576).toFixed(1);
-        setPhase({ step: "working", message: `Step 2 of 4: uploading the original photograph (${mb} MB)…` });
-        // Generous limit: 45 s plus time for a slow (~200 KB/s) connection.
-        const originalPath = await withTimeout(
-          uploadOriginal(id, picked.file),
-          45_000 + (picked.file.size / 200_000) * 1000,
-          "Uploading the original photograph",
-        );
-        uploaded.originals.push(originalPath);
-
-        setPhase({ step: "working", message: "Step 3 of 4: uploading the gallery copies…" });
-        const galleryPath = await withTimeout(
-          uploadPublic(`${id}/${s}-gallery.${extensionFor(d.gallery.type)}`, d.gallery),
-          120_000,
-          "Uploading the gallery copy",
-        );
-        uploaded.public.push(galleryPath);
-        let closeupPath: string | null = null;
-        if (d.closeup) {
-          closeupPath = await withTimeout(
-            uploadPublic(`${id}/${s}-closeup.${extensionFor(d.closeup.type)}`, d.closeup),
-            120_000,
-            "Uploading the watermarked close-up",
-          );
-          uploaded.public.push(closeupPath);
-        }
-        const thumbPath = await withTimeout(
-          uploadPublic(`${id}/${s}-thumb.${extensionFor(d.thumb.type)}`, d.thumb),
-          60_000,
-          "Uploading the thumbnail",
-        );
-        uploaded.public.push(thumbPath);
-
-        image = {
-          image_path: galleryPath,
-          closeup_path: closeupPath,
-          thumbnail_path: thumbPath,
-          original_path: originalPath,
-          width: d.width,
-          height: d.height,
-          blur_data_url: d.blurDataUrl,
-          dominant_color: d.dominantColor,
-        };
+        const steps = ["Step 1 of 4: preparing the web copies…", "Step 2 of 4: uploading the original photograph", "Step 3 of 4: uploading the gallery copies…"] as const;
+        image = await uploadPicture(id, picked.file, watermark, uploaded, steps, (message) => setPhase({ step: "working", message }));
       }
+
+      // The other pictures in the frame, one at a time so a phone never holds two large photographs.
+      const waiting = [...extras, ...(hover ? [hover] : [])].filter((p) => p.file || (p.stored && watermark !== Boolean(p.stored.closeup_path)));
+      const ready = new Map<string, ArtworkPicture>();
+      for (const [n, p] of waiting.entries()) {
+        const which = `Extra picture ${n + 1} of ${waiting.length}`;
+        const say = (message: string) => setPhase({ step: "working", message });
+        if (p.file) {
+          const steps = [`${which}: preparing the web copies…`, `${which}: uploading the original photograph`, `${which}: uploading the gallery copies…`] as const;
+          ready.set(p.id, { id: p.id, ...(await uploadPicture(id, p.file, watermark, uploaded, steps, say)) });
+        } else if (p.stored) {
+          say(`${which}: ${watermark ? "adding" : "removing"} the watermark…`);
+          ready.set(p.id, { ...p.stored, ...(await remakeCopies(id, p.stored, title, watermark, uploaded)) });
+        }
+      }
+      const finished = (p: SlotPicture) => ready.get(p.id) ?? p.stored!;
+      const extraImages = extras.map(finished);
+      const hoverImage = hover ? finished(hover) : null;
 
       // Watermark switched on or off for a painting that keeps its current photograph.
       if (artwork && !picked && watermark !== Boolean(artwork.closeup_path)) {
-        if (watermark) {
-          setPhase({ step: "working", message: "Adding the watermark…" });
-          const bitmap = await withTimeout(openPaintingSource(artwork), 120_000, "Downloading the painting");
-          let copies: { gallery: Blob; closeup: Blob };
-          try {
-            copies = await withTimeout(protectedCopies(bitmap), 90_000, "Adding the watermark");
-          } finally {
-            bitmap.close();
-          }
-          const s = stamp();
-          const galleryPath = await withTimeout(
-            uploadPublic(`${id}/${s}-gallery.${extensionFor(copies.gallery.type)}`, copies.gallery),
-            120_000,
-            "Uploading the gallery copy",
-          );
-          uploaded.public.push(galleryPath);
-          const closeupPath = await withTimeout(
-            uploadPublic(`${id}/${s}-closeup.${extensionFor(copies.closeup.type)}`, copies.closeup),
-            120_000,
-            "Uploading the watermarked close-up",
-          );
-          uploaded.public.push(closeupPath);
-          const res = await protectArtwork(id, { image_path: galleryPath, closeup_path: closeupPath });
+        setPhase({ step: "working", message: watermark ? "Adding the watermark…" : "Removing the watermark…" });
+        const main = { public: [] as string[], originals: [] as string[] };
+        try {
+          const copies = await remakeCopies(id, artwork, artwork.title, watermark, main);
+          const res = copies.closeup_path
+            ? await protectArtwork(id, { image_path: copies.image_path, closeup_path: copies.closeup_path })
+            : await removeWatermark(id, main.public.length ? { image_path: copies.image_path } : undefined);
           if (!res.ok) throw new Error(res.error);
-          uploaded.public.length = 0; // now in use
-        } else {
-          setPhase({ step: "working", message: "Removing the watermark…" });
-          // Give the close-up its full detail back, made from the private original when there is one.
-          let imagePath: string | null = null;
-          if (artwork.original_path) {
-            const bitmap = await withTimeout(openPaintingSource(artwork), 120_000, "Downloading the painting");
-            let full: Blob;
-            try {
-              full = await withTimeout(cleanFullCopy(bitmap), 90_000, "Preparing the copy");
-            } finally {
-              bitmap.close();
-            }
-            imagePath = await withTimeout(
-              uploadPublic(`${id}/${stamp()}-display.${extensionFor(full.type)}`, full),
-              120_000,
-              "Uploading the copy",
-            );
-            uploaded.public.push(imagePath);
-          }
-          const res = await removeWatermark(id, imagePath ? { image_path: imagePath } : undefined);
-          if (!res.ok) throw new Error(res.error);
-          uploaded.public.length = 0; // now in use
+        } catch (err) {
+          if (main.public.length) void discardUploads(main);
+          throw err;
         }
       }
 
@@ -294,6 +252,8 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
         is_published: published,
         print_available: forSale,
         image,
+        extra_images: extraImages,
+        hover_image: hoverImage,
       }), 60_000, "Saving the painting");
       if (!res.ok) throw new Error(res.error);
 
@@ -311,11 +271,15 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
         setPublished(true);
         setForSale(false);
         setWatermark(true);
+        setExtras([]);
+        setHover(null);
         idRef.current = null;
         setPhase({ step: "saved", message: `“${name}” is now on the wall.`, slug: res.data?.slug });
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         setPicked(null);
+        setExtras(extraImages.map(storedPicture));
+        setHover(hoverImage ? storedPicture(hoverImage) : null);
         setPhase({ step: "saved", message: "Changes saved.", slug: res.data?.slug });
         router.refresh();
       }
@@ -335,7 +299,6 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
 
   const years = Array.from({ length: thisYear - 1949 }, (_, i) => thisYear - i);
   if (year && !years.includes(Number(year))) years.push(Number(year));
-  const fa = framedAspect(previewArt);
 
   return (
     <form onSubmit={save} className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] lg:gap-16" noValidate>
@@ -395,6 +358,8 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
             </p>
           ) : null}
         </div>
+
+        <PictureSlots extras={extras} hover={hover} onExtras={setExtras} onHover={setHover} disabled={busy} />
 
         <fieldset>
           <legend className="admin-label">Choose a frame</legend>
@@ -522,15 +487,120 @@ export function ArtworkEditor({ artwork, currentYear }: { artwork: Artwork | nul
       <aside className="lg:sticky lg:top-36 lg:self-start" aria-label="Preview">
         <p className="admin-label">How it will hang</p>
         <div className="admin-preview admin-preview-dark">
-          <div className="mx-auto" style={{ width: `min(72%, calc(44svh * ${fa.toFixed(4)}))` }}>
-            <Frame art={previewArt} sizes="40vw" srcOverride={picked?.url} />
+          <div className="mx-auto w-[72%]">
+            <PaintingSlot art={previewArt} sizes="40vw" maxWidth="100%" maxHeight="44svh" overrides={overrides}>
+              {title.trim() ? <p className="painting-name">{title.trim()}</p> : null}
+            </PaintingSlot>
           </div>
-          {title.trim() ? <p className="painting-name">{title.trim()}</p> : null}
           {!published ? <p className="mt-6 text-center text-[0.92rem] italic text-wall-muted">Hidden from visitors</p> : null}
         </div>
       </aside>
     </form>
   );
+}
+
+type Uploaded = { public: string[]; originals: string[] };
+
+/** A picture as the live preview needs it, whether or not it has been uploaded. */
+function previewPicture(p: SlotPicture): ArtworkPicture {
+  return (
+    p.stored ?? {
+      id: p.id,
+      image_path: "",
+      closeup_path: null,
+      thumbnail_path: "",
+      original_path: null,
+      width: p.width,
+      height: p.height,
+      blur_data_url: null,
+      dominant_color: null,
+    }
+  );
+}
+
+/**
+ * Makes a photograph's web copies and uploads them with the original. Every stored file is added
+ * to `uploaded` as it goes, so a failed save can clean up after itself.
+ */
+async function uploadPicture(
+  id: string,
+  file: File,
+  watermark: boolean,
+  uploaded: Uploaded,
+  steps: readonly [string, string, string],
+  say: (message: string) => void,
+): Promise<Omit<ArtworkPicture, "id">> {
+  say(steps[0]);
+  const d = await withTimeout(makeDerivatives(file, { watermark }), 90_000, "Preparing the web copies");
+  const s = stamp();
+
+  say(`${steps[1]} (${(file.size / 1048576).toFixed(1)} MB)…`);
+  // Generous limit: 45 s plus time for a slow (~200 KB/s) connection.
+  const original_path = await withTimeout(
+    uploadOriginal(id, file),
+    45_000 + (file.size / 200_000) * 1000,
+    "Uploading the original photograph",
+  );
+  uploaded.originals.push(original_path);
+
+  say(steps[2]);
+  const put = async (name: string, blob: Blob, ms: number, what: string) => {
+    const path = await withTimeout(uploadPublic(`${id}/${s}-${name}.${extensionFor(blob.type)}`, blob), ms, what);
+    uploaded.public.push(path);
+    return path;
+  };
+  const image_path = await put("gallery", d.gallery, 120_000, "Uploading the gallery copy");
+  const closeup_path = d.closeup ? await put("closeup", d.closeup, 120_000, "Uploading the watermarked close-up") : null;
+  const thumbnail_path = await put("thumb", d.thumb, 60_000, "Uploading the thumbnail");
+
+  return {
+    image_path,
+    closeup_path,
+    thumbnail_path,
+    original_path,
+    width: d.width,
+    height: d.height,
+    blur_data_url: d.blurDataUrl,
+    dominant_color: d.dominantColor,
+  };
+}
+
+/**
+ * New web copies of a stored picture, with or without the watermark. Without it, the close-up gets
+ * its full detail back from the private original; if there is none, the gallery copy is kept.
+ */
+async function remakeCopies(
+  id: string,
+  source: { image_path: string; original_path: string | null },
+  title: string,
+  watermark: boolean,
+  uploaded: Uploaded,
+): Promise<{ image_path: string; closeup_path: string | null }> {
+  if (!watermark && !source.original_path) return { image_path: source.image_path, closeup_path: null };
+  const bitmap = await withTimeout(openPaintingSource({ ...source, title }), 120_000, "Downloading the painting");
+  let gallery: Blob;
+  let closeup: Blob | null = null;
+  try {
+    if (watermark) ({ gallery, closeup } = await withTimeout(protectedCopies(bitmap), 90_000, "Adding the watermark"));
+    else gallery = await withTimeout(cleanFullCopy(bitmap), 90_000, "Preparing the copy");
+  } finally {
+    bitmap.close();
+  }
+  const s = stamp();
+  const image_path = await withTimeout(
+    uploadPublic(`${id}/${s}-${watermark ? "gallery" : "display"}.${extensionFor(gallery.type)}`, gallery),
+    120_000,
+    "Uploading the gallery copy",
+  );
+  uploaded.public.push(image_path);
+  if (!closeup) return { image_path, closeup_path: null };
+  const closeup_path = await withTimeout(
+    uploadPublic(`${id}/${s}-closeup.${extensionFor(closeup.type)}`, closeup),
+    120_000,
+    "Uploading the watermarked close-up",
+  );
+  uploaded.public.push(closeup_path);
+  return { image_path, closeup_path };
 }
 
 /** Seconds spent on the current step, so a slow upload never looks frozen. */

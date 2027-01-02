@@ -14,6 +14,20 @@ export type FrameStyle =
   | "fluted-gilt"
   | "barbizon-gilt";
 
+/** Another picture hung in the same frame as a painting's main one. */
+export interface ArtworkPicture {
+  id: string;
+  /** Clean gallery copy, watermarked close-up (or null), thumbnail and private original, as on Artwork. */
+  image_path: string;
+  closeup_path: string | null;
+  thumbnail_path: string;
+  original_path: string | null;
+  width: number;
+  height: number;
+  blur_data_url: string | null;
+  dominant_color: string | null;
+}
+
 export interface Artwork {
   id: string;
   slug: string;
@@ -38,6 +52,10 @@ export interface Artwork {
   is_published: boolean;
   /** Can be bought as a print (see the Purchase page). Missing before the prints migration is run. */
   print_available?: boolean;
+  /** More pictures that take turns in this frame. Missing before the picture_slots migration is run. */
+  extra_images?: ArtworkPicture[];
+  /** Shown while a visitor's mouse is over the painting. */
+  hover_image?: ArtworkPicture | null;
   display_order: number;
   created_at: string;
   updated_at: string;

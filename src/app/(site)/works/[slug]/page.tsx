@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Frame } from "@/components/site/Frame";
+import { PaintingSlot } from "@/components/site/PaintingSlot";
 import { getArtworkBySlug, getArtworks } from "@/lib/data";
-import { framedAspect } from "@/lib/hang";
 import { publicImageUrl } from "@/lib/images";
 
 const PLACEHOLDER = "__none__";
@@ -47,13 +46,18 @@ async function Work({ params }: { params: PageProps<"/works/[slug]">["params"] }
   const art = works[index]!;
   const prev = works.length > 1 ? works[(index - 1 + works.length) % works.length] : null;
   const next = works.length > 1 ? works[(index + 1) % works.length] : null;
-  const fa = framedAspect(art);
 
   return (
     <article className="relative flex min-h-svh flex-col items-center justify-center px-5 pt-[calc(var(--nav-h)+2rem)] pb-16 sm:px-10">
       <h1 className="sr-only">{art.title}</h1>
-      <div className="picture-light w-full" style={{ maxWidth: `min(92vw, 1320px, calc((100svh - var(--nav-h) - 10rem) * ${fa.toFixed(4)}))` }}>
-        <Frame art={art} sizes="(min-width: 768px) 80vw, 94vw" preload />
+      <div className="picture-light w-full">
+        <PaintingSlot
+          art={art}
+          sizes="(min-width: 768px) 80vw, 94vw"
+          maxWidth="min(92vw, 1320px)"
+          maxHeight="(100svh - var(--nav-h) - 10rem)"
+          preload
+        />
       </div>
       <nav aria-label="More paintings" className="mt-12 flex items-center gap-10 font-display text-[1.15rem] italic text-gold-pale">
         {prev ? <Link href={`/works/${prev.slug}`} className="hover:text-ivory">Previous</Link> : null}

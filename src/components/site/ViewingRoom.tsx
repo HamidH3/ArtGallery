@@ -1,15 +1,19 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { framedAspect } from "@/lib/hang";
-import { closeUpImageUrl, displaySize } from "@/lib/images";
+import { closeUpImageUrl, displaySize, publicImageUrl } from "@/lib/images";
+import { slotPictures } from "@/lib/slot";
 import type { Artwork } from "@/lib/types";
 import { Frame } from "./Frame";
 
 interface ViewingRoomProps {
   works: Artwork[];
   index: number;
+  /** Which of the painting's pictures to open on. */
+  initialPicture?: number;
   onIndexChange: (index: number) => void;
   onClose: () => void;
 }
@@ -18,10 +22,16 @@ const CLOSE_MS = 450;
 
 /**
  * One painting at a time, large, on a dark wall, with nothing else to read.
+ * A painting with several pictures has a small row of them underneath (or press ↑ ↓).
  * Click the painting to look closer (then drag to move around it). Escape closes, ← → move.
  */
-export function ViewingRoom({ works, index, onIndexChange, onClose }: ViewingRoomProps) {
-  const art = works[index]!;
+export function ViewingRoom({ works, index, initialPicture = 0, onIndexChange, onClose }: ViewingRoomProps) {
+  const work = works[index]!;
+  const pictures = useMemo(() => slotPictures(work).all, [work]);
+  // Kept with its painting, so moving to another painting starts at its main picture.
+  const [selected, setSelected] = useState({ index, picture: initialPicture });
+  const picture = selected.index === index && selected.picture < pictures.length ? selected.picture : 0;
+  const art = pictures[picture]!;
   const [open, setOpen] = useState(false);
   const [closer, setCloser] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -61,6 +71,15 @@ export function ViewingRoom({ works, index, onIndexChange, onClose }: ViewingRoo
     [index, onIndexChange, works.length],
   );
 
+  const show = useCallback(
+    (next: number) => {
+      if (pictures.length < 2) return;
+      setCloser(false);
+      setSelected({ index, picture: (next + pictures.length) % pictures.length });
+    },
+    [index, pictures.length],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -69,6 +88,10 @@ export function ViewingRoom({ works, index, onIndexChange, onClose }: ViewingRoo
         else requestClose();
       } else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
+      else if (!closer && pictures.length > 1 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        show(picture + (e.key === "ArrowDown" ? 1 : -1));
+      }
       else if (e.key === "Tab" && dialogRef.current) {
         const focusables = dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex]:not([tabindex="-1"])');
         if (!focusables.length) return;
@@ -85,7 +108,7 @@ export function ViewingRoom({ works, index, onIndexChange, onClose }: ViewingRoo
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go, requestClose, closer]);
+  }, [go, show, picture, pictures.length, requestClose, closer]);
 
   // Warm the neighbours so moving between paintings feels immediate.
   useEffect(() => {
@@ -141,6 +164,16 @@ export function ViewingRoom({ works, index, onIndexChange, onClose }: ViewingRoo
             <ChevronRight size={30} strokeWidth={1} />
           </button>
         </>
+      ) : null}
+
+      {pictures.length > 1 && !closer ? (
+        <div className="viewing-strip" role="group" aria-label={`Pictures of ${work.title}`}>
+          {pictures.map((p, i) => (
+            <button key={p.id} type="button" onClick={() => show(i)} aria-label={`Picture ${i + 1} of ${pictures.length}`} aria-current={i === picture || undefined}>
+              <Image src={publicImageUrl(p.thumbnail_path || p.image_path)} alt="" fill sizes="96px" className="protected-picture object-cover" draggable={false} />
+            </button>
+          ))}
+        </div>
       ) : null}
 
       <button ref={closeRef} type="button" onClick={closer ? () => setCloser(false) : requestClose} className="viewing-close" aria-label={closer ? "Step back" : "Close"}>

@@ -182,6 +182,8 @@ function Row({
         <p className="truncate text-[0.95rem] text-umber">
           {[art.year, art.medium, art.dimensions].filter(Boolean).join(", ") || "No details yet"}
           {art.closeup_path ? <span className="text-walnut"> · Watermarked</span> : null}
+          {art.extra_images?.length ? <span className="text-walnut"> · {art.extra_images.length + 1} pictures</span> : null}
+          {art.hover_image ? <span className="text-walnut"> · Hover picture</span> : null}
         </p>
       </div>
 
