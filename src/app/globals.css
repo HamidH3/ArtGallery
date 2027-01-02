@@ -1483,6 +1483,427 @@
   .admin-dropzone[data-filled] {
     padding-block: 1.5rem;
   }
+  /* ------------------------------------------------------------------
+     Notes
+     ------------------------------------------------------------------ */
+  .notebook-list-head {
+    display: grid;
+    gap: 1rem;
+  }
+  .notebook-new {
+    min-height: 2.5rem;
+    padding: 0.4rem 1rem;
+  }
+  .notebook-search {
+    position: relative;
+    display: block;
+  }
+  .notebook-search svg {
+    position: absolute;
+    top: 50%;
+    left: 0.8rem;
+    color: var(--color-umber);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+  .notebook-search .admin-input {
+    padding-left: 2.3rem;
+  }
+  .notebook-items {
+    margin-top: 1rem;
+  }
+  .notebook-item {
+    display: block;
+    width: 100%;
+    padding: 0.8rem 1rem 0.85rem;
+    text-align: left;
+    cursor: pointer;
+    border-bottom: 1px solid rgb(168 134 75 / 0.22);
+    border-left: 3px solid transparent;
+    transition: background-color 150ms;
+  }
+  .notebook-item:hover {
+    background: rgb(168 134 75 / 0.08);
+  }
+  .notebook-item:focus-visible {
+    outline-offset: -2px;
+  }
+  .notebook-item-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.08rem;
+    line-height: 1.4;
+    color: var(--color-ink);
+  }
+  .notebook-item-title svg {
+    flex: none;
+    color: var(--color-gold);
+  }
+  .notebook-item-text {
+    display: flex;
+    gap: 0.6rem;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--color-umber);
+  }
+  .notebook-item-text time {
+    flex: none;
+    color: var(--color-walnut-light);
+  }
+  .notebook-none {
+    padding: 1.2rem 1rem;
+    color: var(--color-umber);
+    overflow-wrap: anywhere;
+  }
+  .notebook-undo {
+    position: fixed;
+    z-index: 45;
+    right: 1rem;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    left: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.35rem 0.5rem 0.35rem 1rem;
+    font-size: 0.98rem;
+    color: var(--color-ivory);
+    background: var(--color-walnut);
+    box-shadow: 0 10px 24px -12px rgb(43 33 25 / 0.8);
+  }
+  .notebook-undo button {
+    flex: none;
+    padding: 0.4rem 0.7rem;
+    color: var(--color-gold-pale);
+    cursor: pointer;
+  }
+  .notebook-undo button:hover {
+    color: var(--color-ivory);
+  }
+
+  .notebook-page {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .notebook-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 3rem;
+  }
+  .notebook-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    min-height: 2.75rem;
+    margin-left: -0.3rem;
+    padding-right: 1rem;
+    color: var(--color-walnut);
+    cursor: pointer;
+  }
+  .notebook-status {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.92rem;
+    line-height: 1.35;
+    color: var(--color-umber);
+  }
+  .notebook-status[data-error] {
+    color: var(--color-burgundy);
+  }
+  .notebook-empty {
+    margin: auto;
+    padding: 3rem 1.5rem;
+    text-align: center;
+  }
+
+  .note-toolbar-wrap {
+    flex: none;
+    border-block: 1px solid rgb(168 134 75 / 0.3);
+  }
+  .note-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.1rem;
+    padding: 0.25rem 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .note-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .note-tool {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: var(--color-walnut);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: background-color 150ms;
+  }
+  .note-tool:hover:not(:disabled) {
+    background: rgb(168 134 75 / 0.14);
+  }
+  .note-tool[aria-pressed="true"] {
+    background: rgb(168 134 75 / 0.28);
+  }
+  .note-tool:disabled {
+    opacity: 0.32;
+    cursor: default;
+  }
+  .note-tool:focus-visible {
+    outline-offset: -2px;
+  }
+  .note-tool-gap {
+    flex: none;
+    width: 1px;
+    height: 1.4rem;
+    margin-inline: 0.4rem;
+    background: rgb(168 134 75 / 0.4);
+  }
+  .note-link {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.1rem 0 0.6rem;
+  }
+  .note-link .admin-input {
+    flex: 1 1 14rem;
+    max-width: 28rem;
+  }
+
+  .note-scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .note-title {
+    display: block;
+    flex: none;
+    width: 100%;
+    max-width: 46rem;
+    padding: 1.3rem 0 0.9rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.5rem + 1vw, 2.2rem);
+    line-height: 1.15;
+    color: var(--color-ink);
+    background: none;
+    resize: none;
+    outline: none;
+    field-sizing: content;
+  }
+  .note-title::placeholder {
+    color: rgb(106 86 67 / 0.55);
+  }
+  .note-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 50svh;
+  }
+  /* The whole empty area below the text is part of the note, so clicking anywhere starts writing. */
+  .note-text {
+    flex: 1;
+    max-width: 46rem;
+    padding-bottom: 5rem;
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: var(--color-ink);
+    outline: none;
+    overflow-wrap: anywhere;
+  }
+  .note-text > * + * {
+    margin-top: 0.6rem;
+  }
+  .note-text h2,
+  .note-text h3 {
+    margin-top: 1.5rem;
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+  .note-text h3 {
+    font-size: 1.25rem;
+  }
+  .note-text > :first-child {
+    margin-top: 0;
+  }
+  .note-text ul:not([data-type="taskList"]) {
+    padding-left: 1.4rem;
+    list-style: disc;
+  }
+  .note-text ol {
+    padding-left: 1.6rem;
+    list-style: decimal;
+  }
+  .note-text li::marker {
+    color: var(--color-gold);
+  }
+  .note-text li + li,
+  .note-text li > * + * {
+    margin-top: 0.2rem;
+  }
+  .note-text a {
+    color: #7a5a22;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .note-text hr {
+    margin-block: 1.4rem;
+    border: 0;
+    border-top: 1px solid rgb(168 134 75 / 0.6);
+  }
+  .note-text hr.ProseMirror-selectednode {
+    outline: 2px solid rgb(168 134 75 / 0.5);
+    outline-offset: 3px;
+  }
+  .note-text blockquote {
+    padding-left: 1rem;
+    font-style: italic;
+    border-left: 2px solid var(--color-gold);
+  }
+  .note-text ul[data-type="taskList"] li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+  .note-text ul[data-type="taskList"] li > label {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.6em;
+    margin: 2px 0 0 -0.3rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  .note-text ul[data-type="taskList"] li > label span {
+    display: none;
+  }
+  .note-text ul[data-type="taskList"] input {
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--color-walnut);
+    cursor: pointer;
+  }
+  .note-text ul[data-type="taskList"] li > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .note-text li[data-checked="true"] > div > p {
+    color: rgb(106 86 67 / 0.8);
+    text-decoration: line-through;
+    text-decoration-color: rgb(106 86 67 / 0.5);
+  }
+  .note-text p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    color: rgb(106 86 67 / 0.65);
+    pointer-events: none;
+  }
+
+  /* Phones and small tablets: one screen at a time, scrolling with the page */
+  @media (max-width: 63.99rem) {
+    .notebook {
+      margin-top: -1rem;
+    }
+    .notebook[data-open] .notebook-list,
+    .notebook:not([data-open]):has(.notebook-item) .notebook-page {
+      display: none;
+    }
+    .notebook[data-open] .notebook-page {
+      margin-top: -1rem;
+    }
+    /* While writing, the tools take the dashboard header's place at the top of the screen. */
+    .admin-root:has(.notebook[data-open]) header {
+      position: static !important; /* over the header's own sticky class */
+    }
+    .note-toolbar-wrap {
+      position: sticky;
+      z-index: 5;
+      top: 0;
+      margin-inline: -1.25rem;
+      padding-inline: 1.25rem;
+      background: #e8dec8;
+    }
+    .notebook-items {
+      margin-inline: -0.5rem;
+    }
+  }
+
+  /* Wider screens: both side by side, filling the window, each with its own scrolling */
+  @media (min-width: 64rem) {
+    .notebook {
+      display: grid;
+      grid-template-columns: 21rem minmax(0, 1fr);
+      height: calc(100dvh - 7rem - 3.5rem);
+      min-height: 24rem;
+      margin-block: -1.75rem -4.25rem;
+      background: rgb(250 246 236 / 0.6);
+      border: 1px solid rgb(168 134 75 / 0.35);
+    }
+    .notebook-list {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid rgb(168 134 75 / 0.35);
+    }
+    .notebook-list-head {
+      flex: none;
+      padding: 1.1rem 1rem 1rem;
+      border-bottom: 1px solid rgb(168 134 75 / 0.3);
+    }
+    .notebook-items,
+    .note-scroll {
+      flex: 1;
+      min-height: 0;
+      margin: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgb(106 86 67 / 0.4) transparent;
+    }
+    .notebook-item[aria-current] {
+      background: rgb(168 134 75 / 0.16);
+      border-left-color: var(--color-gold);
+    }
+    .notebook-undo {
+      position: absolute;
+      right: 0.75rem;
+      bottom: 0.75rem;
+      left: 0.75rem;
+    }
+    .notebook-page {
+      min-height: 0;
+    }
+    .notebook-back {
+      display: none;
+    }
+    .notebook-bar {
+      padding: 0.35rem 1.5rem 0.35rem 2.5rem;
+    }
+    .note-toolbar,
+    .note-link {
+      padding-inline: 2rem;
+    }
+    .note-scroll {
+      padding-inline: 2.5rem;
+    }
+    .note-body {
+      flex: 1 0 auto;
+      min-height: 0;
+    }
+  }
+
   /* Extra pictures in a painting's frame */
   .admin-pictures {
     display: flex;

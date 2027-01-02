@@ -4,5 +4,6 @@ export const TABS = [
   { href: "/admin/customers", label: "Customers" },
   { href: "/admin/orders", label: "Orders" },
   { href: "/admin/commissions", label: "Commissions" },
+  { href: "/admin/notes", label: "Notes" },
   { href: "/admin/settings", label: "Site details" },
 ];

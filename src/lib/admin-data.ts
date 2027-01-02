@@ -1,5 +1,6 @@
 import "server-only";
 import { isSupabaseConfigured } from "./config";
+import { type Note, NOTE_COLUMNS } from "./notes";
 import { defaultSettings } from "./preview-data";
 import { createSessionClient } from "./supabase/server";
 import type { Order } from "./shop/orders";
@@ -85,6 +86,17 @@ export async function getCommissions(): Promise<{ commissions: Commission[]; mis
     for (const r of rows) r.photo_urls = (r.photo_paths ?? []).map((p) => byPath.get(p)).filter((u): u is string => !!u);
   }
   return { commissions: rows, missingTable: false };
+}
+
+/** Your private notes, with their contents, so opening one is instant. */
+export async function getNotes(): Promise<{ notes: Note[]; missingTable: boolean }> {
+  const supabase = await createSessionClient();
+  const { data, error } = await supabase.from("notes").select(NOTE_COLUMNS).order("updated_at", { ascending: false }).limit(2000);
+  if (error) {
+    if (/notes/.test(error.message) && /(does not exist|schema cache|Could not find)/i.test(error.message)) return { notes: [], missingTable: true };
+    throw new Error(`Could not load your notes: ${error.message}`);
+  }
+  return { notes: (data ?? []) as Note[], missingTable: false };
 }
 
 /** Print orders, newest first. Unpaid ones are checkouts that were started but never paid. */
